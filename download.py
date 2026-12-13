@@ -127,7 +127,7 @@ def main():
 
     if is_yt:
         if run_ytdlp([
-            "-f", "bv*[height<=1080]+ba/b[ext=mp4]/b",
+            "-f", "bv*[ext=mp4][vcodec^=avc1][height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[ext=mp4]/b",
             "--merge-output-format", "mp4", "-o", "video.mp4", url,
         ], "video.mp4"):
             return
