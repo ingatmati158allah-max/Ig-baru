@@ -28,11 +28,18 @@ def save(url, dest):
     return dest
 
 
-def run_ytdlp(args):
+def run_ytdlp(args, outfile=None):
     r = subprocess.run(["yt-dlp"] + args, capture_output=True, text=True, timeout=600)
     print("yt-dlp stdout tail:", (r.stdout or "")[-400:])
     print("yt-dlp stderr tail:", (r.stderr or "")[-600:])
-    return r.returncode == 0
+    if r.returncode != 0:
+        return False
+    if outfile:
+        import os
+        if not (os.path.exists(outfile) and os.path.getsize(outfile) > 0):
+            print(f"yt-dlp rc=0 tapi file {outfile} tidak ada")
+            return False
+    return True
 
 
 def ig_video_url(url):
@@ -89,7 +96,7 @@ def main():
                     return
             except Exception as e:
                 print("tikwm music error:", str(e)[:160])
-        if run_ytdlp(["-x", "--audio-format", "mp3", "-o", "audio.mp3", url]):
+        if run_ytdlp(["-x", "--audio-format", "mp3", "-o", "audio.mp3", url], "audio.mp3"):
             return
         sys.exit("gagal mengambil audio")
 
@@ -102,7 +109,7 @@ def main():
         if v:
             save(v, "video.mp4")
             return
-        if run_ytdlp(["-o", "video.mp4", url]):
+        if run_ytdlp(["-o", "video.mp4", url], "video.mp4"):
             return
         sys.exit("media IG tidak ditemukan (privat?)")
 
@@ -114,7 +121,7 @@ def main():
                 return
         except Exception as e:
             print("tikwm error:", str(e)[:160])
-        if run_ytdlp(["-o", "video.mp4", url]):
+        if run_ytdlp(["-o", "video.mp4", url], "video.mp4"):
             return
         sys.exit("gagal mengambil video tiktok tanpa watermark")
 
@@ -122,17 +129,17 @@ def main():
         if run_ytdlp([
             "-f", "bv*[height<=1080]+ba/b[ext=mp4]/b",
             "--merge-output-format", "mp4", "-o", "video.mp4", url,
-        ]):
+        ], "video.mp4"):
             return
         sys.exit("gagal mengambil video youtube")
 
     if is_fb:
-        if run_ytdlp(["-o", "video.mp4", url]):
+        if run_ytdlp(["-o", "video.mp4", url], "video.mp4"):
             return
         sys.exit("gagal mengambil video facebook")
 
     if is_cc:
-        if run_ytdlp(["-o", "video.mp4", url]):
+        if run_ytdlp(["-o", "video.mp4", url], "video.mp4"):
             return
         try:
             _, raw = fetch(url)
@@ -148,7 +155,7 @@ def main():
         sys.exit("gagal mengambil video capcut")
 
     # fallback umum
-    if run_ytdlp(["-o", "video.mp4", url]):
+    if run_ytdlp(["-o", "video.mp4", url], "video.mp4"):
         return
     sys.exit("platform tidak dikenal / gagal download")
 
