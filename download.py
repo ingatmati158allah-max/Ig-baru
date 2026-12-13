@@ -20,134 +20,137 @@ def fetch(url, data=None, headers=None, timeout=60):
         return r.status, r.read()
 
 
-def media_from_embed(html, code):
-    for mm in re.finditer(r'"contextJSON"\s*:\s*("(?:[^"\\]|\\[\s\S])*")', html):
-        try:
-            data = json.loads(json.loads(mm.group(1)))
-            md = (data.get("gql_data") or {}).get("shortcode_media")
-            if md and md.get("shortcode") == code:
-                return md
-        except Exception:
-            continue
-    return None
+def save(url, dest):
+    _, raw = fetch(url)
+    with open(dest, "wb") as f:
+        f.write(raw)
+    print(f"OK {dest} {len(raw)} bytes")
+    return dest
 
 
-def video_from_media(media):
-    items = [media]
-    edges = ((media.get("edge_sidecar_to_children") or {}).get("edges")) or []
-    if edges:
-        items = [e.get("node") for e in edges if e.get("node")]
-    for it in items:
-        if it.get("is_video") and it.get("video_url"):
-            return it["video_url"]
-    return None
-
-
-def try_embed(kind, code):
-    url = f"https://www.instagram.com/{kind}/{code}/embed/"
-    status, raw = fetch(url)
-    html = raw.decode("utf-8", "ignore")
-    print(f"embed {kind}/{code}: HTTP {status} len={len(html)} "
-          f"contextJSON={'contextJSON' in html} ogvideo={'og:video' in html}")
-    media = media_from_embed(html, code)
-    if media:
-        v = video_from_media(media)
-        if v:
-            return v
-    m = re.search(r'property="og:video"[^>]*content="([^"]+)"', html)
-    if m:
-        return m.group(1).replace("&amp;", "&")
-    return None
-
-
-def try_graphql(code):
-    body = urllib.parse.urlencode({
-        "av": "0", "__d": "www", "__user": "0", "__a": "1", "__req": "3",
-        "dpr": "3", "__ccg": "UNKNOWN", "__rev": "1008824440",
-        "fb_api_caller_class": "RelayModern",
-        "fb_api_req_friendly_name": "PolarisPostActionLoadPostQueryQuery",
-        "variables": json.dumps({
-            "shortcode": code,
-            "fetch_comment_count": "null",
-            "fetch_related_profile_media_count": "null",
-            "parent_comment_count": "null",
-            "child_comment_count": "null",
-            "fetch_like_count": "null",
-            "fetch_tagged_user_count": "null",
-            "fetch_preview_comment_count": "null",
-            "has_threaded_comments": "false",
-            "hoisted_comment_id": "null",
-            "hoisted_reply_id": "null",
-        }),
-        "server_timestamps": "true",
-        "doc_id": "10015901848480474",
-    }).encode()
-    headers = {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "X-FB-Friendly-Name": "PolarisPostActionLoadPostQueryQuery",
-        "X-CSRFToken": "RVDUooU5MYsBbS1CNN3CzVAuEP8oHB52",
-        "X-IG-App-ID": "1217981644879628",
-        "X-FB-LSD": "AVqbxe3J_YA",
-        "X-ASBD-ID": "129477",
-        "Referer": "https://www.instagram.com/",
-    }
-    status, raw = fetch("https://www.instagram.com/api/graphql", data=body, headers=headers)
-    print(f"graphql: HTTP {status} len={len(raw)}")
-    data = json.loads(raw.decode("utf-8", "ignore"))
-    media = ((data.get("data") or {}).get("xdt_shortcode_media")) or {}
-    if media.get("is_video") and media.get("video_url"):
-        return media["video_url"]
-    return None
-
-
-def try_ytdlp(url):
-    try:
-        r = subprocess.run(
-            ["yt-dlp", "-o", "video.mp4", "--merge-output-format", "mp4", url],
-            capture_output=True, text=True, timeout=180,
-        )
-    except FileNotFoundError:
-        print("yt-dlp tidak tersedia")
-        return False
-    print("yt-dlp stdout tail:", (r.stdout or "")[-300:])
-    print("yt-dlp stderr tail:", (r.stderr or "")[-500:])
+def run_ytdlp(args):
+    r = subprocess.run(["yt-dlp"] + args, capture_output=True, text=True, timeout=600)
+    print("yt-dlp stdout tail:", (r.stdout or "")[-400:])
+    print("yt-dlp stderr tail:", (r.stderr or "")[-600:])
     return r.returncode == 0
+
+
+def ig_video_url(url):
+    m = re.search(r"instagram\.com/(p|reel)/([A-Za-z0-9_-]+)", url)
+    if not m:
+        return None
+    kind, code = m.group(1), m.group(2)
+    for k in (kind, "p" if kind == "reel" else "reel"):
+        try:
+            _, raw = fetch(f"https://www.instagram.com/{k}/{code}/embed/")
+            html = raw.decode("utf-8", "ignore")
+            for mm in re.finditer(r'"contextJSON"\s*:\s*("(?:[^"\\]|\\[\s\S])*")', html):
+                try:
+                    data = json.loads(json.loads(mm.group(1)))
+                    md = (data.get("gql_data") or {}).get("shortcode_media") or {}
+                    if md.get("shortcode") == code and md.get("is_video") and md.get("video_url"):
+                        return md["video_url"]
+                except Exception:
+                    continue
+            og = re.search(r'property="og:video"[^>]*content="([^"]+)"', html)
+            if og:
+                return og.group(1).replace("&amp;", "&")
+        except Exception as e:
+            print("embed error:", str(e)[:160])
+    return None
+
+
+def tiktok_nowm(url):
+    api = "https://www.tikwm.com/api/?url=" + urllib.parse.quote(url, safe="")
+    _, raw = fetch(api)
+    data = json.loads(raw.decode("utf-8", "ignore"))
+    d = data.get("data") or {}
+    return d.get("hdplay") or d.get("play"), d.get("music")
 
 
 def main():
     url = sys.argv[1]
-    m = re.search(r"instagram\.com/(p|reel)/([A-Za-z0-9_-]+)", url)
-    if not m:
-        sys.exit("URL Instagram tidak valid")
-    kind, code = m.group(1), m.group(2)
+    fmt = sys.argv[2] if len(sys.argv) > 2 else "full"
+    host = urllib.parse.urlparse(url).hostname or ""
+    print(f"kind-host={host} format={fmt} url={url}")
 
-    video_url = None
-    for fn in (
-        lambda: try_embed(kind, code),
-        lambda: try_embed("p" if kind == "reel" else "reel", code),
-        lambda: try_graphql(code),
-    ):
+    is_tt = "tiktok" in host
+    is_yt = "youtube" in host or "youtu.be" in host
+    is_fb = "facebook" in host or "fb.watch" in host
+    is_cc = "capcut" in host
+    is_ig = "instagram" in host
+
+    if fmt == "audio" and (is_tt or is_yt):
+        if is_tt:
+            try:
+                _, music = tiktok_nowm(url)
+                if music:
+                    save(music, "audio.mp3")
+                    return
+            except Exception as e:
+                print("tikwm music error:", str(e)[:160])
+        if run_ytdlp(["-x", "--audio-format", "mp3", "-o", "audio.mp3", url]):
+            return
+        sys.exit("gagal mengambil audio")
+
+    if is_ig:
+        v = None
         try:
-            video_url = fn()
+            v = ig_video_url(url)
         except Exception as e:
-            print("resolver error:", str(e)[:200])
-            video_url = None
-        if video_url:
-            break
+            print("ig resolver error:", str(e)[:200])
+        if v:
+            save(v, "video.mp4")
+            return
+        if run_ytdlp(["-o", "video.mp4", url]):
+            return
+        sys.exit("media IG tidak ditemukan (privat?)")
 
-    if video_url:
-        print("video_url host:", urllib.parse.urlparse(video_url).hostname)
-        data = fetch(video_url)
-        with open("video.mp4", "wb") as f:
-            f.write(data)
-        print(f"OK {len(data)} bytes")
+    if is_tt and fmt == "nowm":
+        try:
+            play, _ = tiktok_nowm(url)
+            if play:
+                save(play, "video.mp4")
+                return
+        except Exception as e:
+            print("tikwm error:", str(e)[:160])
+        if run_ytdlp(["-o", "video.mp4", url]):
+            return
+        sys.exit("gagal mengambil video tiktok tanpa watermark")
+
+    if is_yt:
+        if run_ytdlp([
+            "-f", "bv*[height<=1080]+ba/b[ext=mp4]/b",
+            "--merge-output-format", "mp4", "-o", "video.mp4", url,
+        ]):
+            return
+        sys.exit("gagal mengambil video youtube")
+
+    if is_fb:
+        if run_ytdlp(["-o", "video.mp4", url]):
+            return
+        sys.exit("gagal mengambil video facebook")
+
+    if is_cc:
+        if run_ytdlp(["-o", "video.mp4", url]):
+            return
+        try:
+            _, raw = fetch(url)
+            html = raw.decode("utf-8", "ignore")
+            mp4s = re.findall(r'https?://[^"\'\\\s<>]+\.mp4[^"\'\\\s<>]*', html)
+            mp4s = [x.replace("&amp;", "&") for x in mp4s]
+            print("capcut mp4 candidates:", len(mp4s))
+            if mp4s:
+                save(mp4s[0], "video.mp4")
+                return
+        except Exception as e:
+            print("capcut scrape error:", str(e)[:160])
+        sys.exit("gagal mengambil video capcut")
+
+    # fallback umum
+    if run_ytdlp(["-o", "video.mp4", url]):
         return
-
-    if try_ytdlp(url):
-        print("OK via yt-dlp")
-        return
-
-    sys.exit("media tidak ditemukan (post privat? / semua resolver gagal)")
+    sys.exit("platform tidak dikenal / gagal download")
 
 
 if __name__ == "__main__":
