@@ -5,6 +5,10 @@ on:
       url:
         required: true
         type: string
+      format:
+        required: false
+        type: string
+        default: full
 jobs:
   download:
     runs-on: ubuntu-latest
@@ -12,12 +16,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install yt-dlp
         run: pip install -q yt-dlp
-      - name: Download Instagram video (embed publik)
+      - name: Download video (IG/TikTok/YT/FB/CapCut)
         env:
           INPUT_URL: ${{ inputs.url }}
-        run: python3 download.py "$INPUT_URL"
+          INPUT_FORMAT: ${{ inputs.format }}
+        run: python3 download.py "$INPUT_URL" "$INPUT_FORMAT"
       - uses: actions/upload-artifact@v4
         with:
-          name: ig-video
-          path: video.mp4
+          name: dl-result
+          path: |
+            video.mp4
+            audio.mp3
+          if-no-files-found: warn
           retention-days: 1
