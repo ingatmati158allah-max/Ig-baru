@@ -210,7 +210,21 @@ def main():
                     return
             except Exception as e:
                 print("tikwm music error:", str(e)[:160])
-        if run_ytdlp(["-x", "--audio-format", "mp3", "-o", "audio.mp3", url], "audio.mp3"):
+        audio_args = ["-x", "--audio-format", "mp3", "-o", "audio.mp3"]
+        if is_yt:
+            # Runner datacenter sering kena bot-check YouTube tanpa cookie.
+            # Coba client player lain dulu; bila cookies.txt tersedia (secret),
+            # percobaan pertama (default + cookie) yang akan berhasil.
+            variants = [
+                [],
+                ["--extractor-args", "youtube:player_client=ios"],
+                ["--extractor-args", "youtube:player_client=android"],
+                ["--extractor-args", "youtube:player_client=tv"],
+            ]
+            for extra in variants:
+                if run_ytdlp(extra + audio_args + [url], "audio.mp3"):
+                    return
+        elif run_ytdlp(audio_args + [url], "audio.mp3"):
             return
         sys.exit("gagal mengambil audio")
 
