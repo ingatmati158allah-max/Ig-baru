@@ -4,6 +4,7 @@ import subprocess
 import sys
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -121,8 +122,7 @@ def do_tts(raw_text):
     lang = detect_lang(text)
     chunks = chunk_text(text, 150)
     print(f"tts lang={lang} chars={len(text)} chunks={len(chunks)}")
-    parts = []
-    for ch in chunks:
+    def fetch_chunk(ch):
         url = (
             "https://translate.google.com/translate_tts"
             f"?ie=UTF-8&client=tw-ob&tl={lang}&q={urllib.parse.quote(ch)}"
@@ -130,8 +130,11 @@ def do_tts(raw_text):
         status, raw = fetch(url)
         print(f"chunk HTTP {status} len={len(raw)}")
         if len(raw) < 500:
-            sys.exit("respons TTS tidak valid")
-        parts.append(raw)
+            raise RuntimeError("respons TTS tidak valid")
+        return raw
+
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        parts = list(ex.map(fetch_chunk, chunks))
     with open("audio.mp3", "wb") as f:
         f.write(b"".join(parts))
     print(f"OK audio.mp3 {sum(len(p) for p in parts)} bytes")
