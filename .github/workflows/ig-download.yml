@@ -15,10 +15,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install yt-dlp
-        run: pip install -q yt-dlp
+        run: pip install -q yt-dlp yt-dlp-ejs
       - name: Install ffmpeg (skip untuk search .play agar cepat)
         if: ${{ inputs.format != 'search' }}
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Install Deno (JS challenge solver untuk yt-dlp, skip untuk search)
+        if: ${{ inputs.format != 'search' }}
+        run: |
+          if ! command -v deno >/dev/null 2>&1; then curl -fsSL https://deno.land/install.sh | sh; fi
+          echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
+          deno --version || true
       - name: Siapkan cookie YouTube bila secret ada
         env:
           YT_COOKIE_B64: ${{ secrets.YT_COOKIE_B64 }}
