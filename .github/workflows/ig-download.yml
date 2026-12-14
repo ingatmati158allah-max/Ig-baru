@@ -16,8 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install yt-dlp
         run: pip install -q yt-dlp yt-dlp-ejs
-      - name: Install ffmpeg (skip untuk search & audiofast .play agar cepat)
-        if: ${{ inputs.format != 'search' && inputs.format != 'audiofast' }}
+      - name: Install ffmpeg (skip untuk search, audiofast & cookietest agar cepat)
+        if: ${{ inputs.format != 'search' && inputs.format != 'audiofast' && inputs.format != 'cookietest' }}
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Install Deno (JS challenge solver untuk yt-dlp, skip untuk search)
         if: ${{ inputs.format != 'search' }}
@@ -48,5 +48,6 @@ jobs:
             audio.mp3
             audio.m4a
             results.json
+            cookiestatus.json
           if-no-files-found: warn
           retention-days: 1
