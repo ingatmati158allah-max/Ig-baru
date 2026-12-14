@@ -240,7 +240,7 @@ def do_playsearch(query):
 
 
 def do_playaudio(url):
-    for extra in ([], ["--js-runtimes", "node"], ["--extractor-args", "youtube:player_client=ios"]):
+    for extra in ([], ["--js-runtimes", "node"], ["--extractor-args", "youtube:player_client=android_vr"], ["--extractor-args", "youtube:player_client=ios"]):
         if run_ytdlp(extra + ["-x", "--audio-format", "mp3", "-o", "audio.mp3", url], "audio.mp3"):
             return
     sys.exit("gagal mengambil audio")
