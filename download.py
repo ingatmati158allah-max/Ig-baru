@@ -283,9 +283,9 @@ def do_playaudio(url):
             return
         except Exception as e:
             print("innertube playaudio error:", str(e)[:200])
-    # 2) fallback yt-dlp (butuh install di workflow)
+    # 2) fallback yt-dlp unduh audio m4a/webm langsung (tanpa ffmpeg)
     for extra in ([], ["--js-runtimes", "node"], ["--extractor-args", "youtube:player_client=android_vr"], ["--extractor-args", "youtube:player_client=ios"]):
-        if run_ytdlp(extra + ["-x", "--audio-format", "mp3", "-o", "audio.mp3", url], "audio.mp3"):
+        if run_ytdlp(extra + ["-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio", "-o", "audio.m4a", url], "audio.m4a"):
             return
     sys.exit("gagal mengambil audio")
 
