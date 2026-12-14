@@ -201,6 +201,21 @@ def main():
     is_cc = "capcut" in host
     is_ig = "instagram" in host
 
+    if fmt == "audiofast" and is_yt:
+        # .play: ambil stream audio asli (utamakan m4a) TANPA konversi MP3,
+        # supaya workflow tidak perlu install ffmpeg (hemat ~40 dtk apt).
+        # Cookie tetap dipakai bila tersedia (percobaan pertama default+cookie).
+        variants = [
+            [],
+            ["--extractor-args", "youtube:player_client=ios"],
+            ["--extractor-args", "youtube:player_client=android"],
+            ["--extractor-args", "youtube:player_client=tv"],
+        ]
+        for extra in variants:
+            if run_ytdlp(extra + ["-f", "ba[ext=m4a]/ba", "-o", "audio.m4a", url], "audio.m4a"):
+                return
+        sys.exit("gagal mengambil audiofast")
+
     if fmt == "audio" and (is_tt or is_yt):
         if is_tt:
             try:
