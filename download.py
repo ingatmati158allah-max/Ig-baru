@@ -351,26 +351,6 @@ def do_playaudio(url):
         except Exception:
             pass
         print("cobalt playaudio error:", str(e)[:200], _extra)
-    # 1c0) probe verbose getpot-wpc: plugin ter-load? PO token diminta? (log saja)
-    try:
-        if ensure_ytdlp():
-            _p = subprocess.run(["yt-dlp", "-v", "--simulate", "--extractor-args", "youtube:player_client=mweb,tv,web_safari", url], capture_output=True, text=True, timeout=300)
-            for _line in ((_p.stdout or "") + "\n" + (_p.stderr or "")).splitlines():
-                _low = _line.lower()
-                if any(k in _low for k in ("pot", "wpc", "generating", "po token")):
-                    print("WPCPROBE:", _line[:320])
-    except Exception as _e:
-        print("WPCPROBE err:", str(_e)[:200])
-    try:
-        _pi = subprocess.run([sys.executable, "-c", "import yt_dlp_plugins.extractor.getpot_wpc; print('WPC_IMPORT_OK')"], capture_output=True, text=True, timeout=120)
-        print("WPCIMPORT rc:", _pi.returncode)
-        print("WPCIMPORT out:", (_pi.stdout or "")[:300])
-        _errlines = [ln for ln in (_pi.stderr or "").splitlines() if ln.strip()]
-        print("WPCIMPORTLAST:", " | ".join(_errlines[-4:])[:900])
-        _pv = subprocess.run([sys.executable, "-c", "import yt_dlp; print('YTDLP_VER', yt_dlp.version.__version__)"], capture_output=True, text=True, timeout=60)
-        print("WPCIMPORT ver:", (_pv.stdout or "")[:200], (_pv.stderr or "")[:200])
-    except Exception as _e2:
-        print("WPCIMPORT err2:", str(_e2)[:200])
     # 1c) jalur getpot-wpc: Chrome asli mencetak PO token (guest, tanpa login)
     # client mweb/tv/web_safari dipilih agar alur PO token jalan sebelum LOGIN_REQUIRED
     for _client in ("mweb,tv,web_safari", "mweb"):
