@@ -1,11 +1,9 @@
 import json
 import re
-import shutil
 import subprocess
 import sys
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -30,56 +28,18 @@ def save(url, dest):
     return dest
 
 
-def ensure_ytdlp():
-    if shutil.which("yt-dlp"):
-        return True
-    print("yt-dlp belum ada, install malas-malasan...")
-    try:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yt-dlp[default]", "yt-dlp-getpot-wpc"], timeout=300, check=False)
-    except Exception as e:
-        print("pip install yt-dlp gagal:", str(e)[:160])
-        return False
-    # Patch encoding nodriver: file cdp/*.py mengandung byte latin-1 (mis. ±) tanpa deklarasi
-    # encoding -> SyntaxError di Python 3.12+. Transcode latin-1 -> utf-8 bila gagal decode.
-    try:
-        import site as _site
-        from pathlib import Path as _Path
-        _patched = 0
-        for _base in (_site.getsitepackages() + [_site.getusersitepackages()]):
-            _root = _Path(_base) / "nodriver"
-            if not _root.exists():
-                continue
-            for _f in _root.rglob("*.py"):
-                try:
-                    _raw = _f.read_bytes()
-                    _raw.decode("utf-8")
-                except UnicodeDecodeError:
-                    _f.write_bytes(_raw.decode("latin-1").encode("utf-8"))
-                    _patched += 1
-                except Exception:
-                    pass
-        if _patched:
-            print(f"nodriver encoding di-patch: {_patched} file")
-    except Exception as e:
-        print("patch nodriver gagal:", str(e)[:160])
-    return shutil.which("yt-dlp") is not None
+def yt_cookie_args():
+    # Cookie YouTube opsional: bila workflow menyediakan cookies.txt (dari secret
+    # YT_COOKIE_B64 di runner), yt-dlp memakainya agar tidak kena bot-check.
+    # File itu hanya ada di runner, tidak pernah di-commit ke repo.
+    import os
+    if os.path.exists("cookies.txt") and os.path.getsize("cookies.txt") > 0:
+        return ["--cookies", "cookies.txt"]
+    return []
 
 
 def run_ytdlp(args, outfile=None):
-    if not ensure_ytdlp():
-        print("yt-dlp tidak tersedia di runner")
-        return False
-    try:
-        import os
-        extra = []
-        if not any(a.startswith('--remote-components') for a in args):
-            extra += ["--remote-components", "ejs:npm"]
-        if os.path.exists("cookies.txt"):
-            extra += ["--cookies", "cookies.txt"]
-        r = subprocess.run(["yt-dlp"] + extra + args, capture_output=True, text=True, timeout=600)
-    except FileNotFoundError:
-        print("yt-dlp tidak tersedia di runner")
-        return False
+    r = subprocess.run(["yt-dlp"] + yt_cookie_args() + args, capture_output=True, text=True, timeout=600)
     print("yt-dlp stdout tail:", (r.stdout or "")[-400:])
     print("yt-dlp stderr tail:", (r.stderr or "")[-600:])
     if r.returncode != 0:
@@ -171,7 +131,8 @@ def do_tts(raw_text):
     lang = detect_lang(text)
     chunks = chunk_text(text, 150)
     print(f"tts lang={lang} chars={len(text)} chunks={len(chunks)}")
-    def fetch_chunk(ch):
+    parts = []
+    for ch in chunks:
         url = (
             "https://translate.google.com/translate_tts"
             f"?ie=UTF-8&client=tw-ob&tl={lang}&q={urllib.parse.quote(ch)}"
@@ -179,201 +140,45 @@ def do_tts(raw_text):
         status, raw = fetch(url)
         print(f"chunk HTTP {status} len={len(raw)}")
         if len(raw) < 500:
-            raise RuntimeError("respons TTS tidak valid")
-        return raw
-
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        parts = list(ex.map(fetch_chunk, chunks))
+            sys.exit("respons TTS tidak valid")
+        parts.append(raw)
     with open("audio.mp3", "wb") as f:
         f.write(b"".join(parts))
     print(f"OK audio.mp3 {sum(len(p) for p in parts)} bytes")
 
 
-def _walk_video_renderers(obj, out):
-    if isinstance(obj, dict):
-        vr = obj.get("videoRenderer")
-        if isinstance(vr, dict):
-            out.append(vr)
-        for v in obj.values():
-            _walk_video_renderers(v, out)
-    elif isinstance(obj, list):
-        for v in obj:
-            _walk_video_renderers(v, out)
-
-
-def _parse_duration_text(txt):
-    parts = str(txt or "").split(":")
-    try:
-        total = 0
-        for part in parts:
-            total = total * 60 + int(part)
-        return total
-    except Exception:
-        return 0
-
-
-def _innertube_search(query):
-    body = json.dumps({
-        "context": {"client": {"clientName": "WEB", "clientVersion": "2.20250101.00.00", "hl": "en", "gl": "US"}},
-        "query": query,
-    }).encode()
-    req = urllib.request.Request(
-        "https://www.youtube.com/youtubei/v1/search?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11IcWvY",
-        data=body,
-        headers={"User-Agent": UA, "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        data = json.loads(resp.read().decode("utf-8", "ignore"))
-    renderers = []
-    _walk_video_renderers(data, renderers)
-    results = []
-    seen = set()
-    for vr in renderers:
-        vid = vr.get("videoId")
-        if not vid or vid in seen:
-            continue
-        seen.add(vid)
-        title = "".join((r.get("text") or "") for r in (((vr.get("title") or {}).get("runs")) or []))
-        owner = ""
-        owner_runs = ((vr.get("ownerText") or {}).get("runs")) or []
-        if owner_runs:
-            owner = owner_runs[0].get("text") or ""
-        dur_txt = ((vr.get("lengthText") or {}).get("simpleText")) or ""
-        results.append({"id": vid, "title": title, "uploader": owner, "duration": _parse_duration_text(dur_txt)})
-        if len(results) >= 5:
-            break
-    return results
-
-
-def do_playsearch(query):
-    # 1) Innertube (judul + channel + durasi lengkap, tanpa bot-check)
-    try:
-        results = _innertube_search(query)
-        if results:
-            with open("results.json", "w", encoding="utf-8") as f:
-                json.dump(results, f, ensure_ascii=False)
-            print(f"OK results.json (innertube) {len(results)} entries")
-            return
-    except Exception as e:
-        print("innertube search error:", str(e)[:200])
-    # 2) fallback yt-dlp flat playlist (channel bisa kosong)
+def do_search(query):
+    # Fallback search .play bila YouTube Data API di VPS tidak tersedia/kuota habis:
+    # yt-dlp flat search mengambil halaman hasil saja (cepat, tanpa download video).
+    q = query.strip()
+    if not q:
+        sys.exit("query kosong")
     r = subprocess.run(
-        ["yt-dlp", "--dump-json", "--flat-playlist", "--no-warnings", f"ytsearch5:{query}"],
+        ["yt-dlp"] + yt_cookie_args() + ["--flat-playlist", "--no-warnings", "-J", f"ytsearch5:{q}"],
         capture_output=True, text=True, timeout=300,
     )
-    results = []
-    for line in (r.stdout or "").splitlines():
-        line = line.strip()
-        if not line.startswith("{"):
-            continue
-        try:
-            e = json.loads(line)
-        except Exception:
-            continue
-        if e.get("id") and e.get("title"):
-            results.append({
-                "id": e.get("id"),
-                "title": e.get("title"),
-                "uploader": e.get("uploader") or e.get("channel") or "",
-                "duration": e.get("duration") or 0,
-            })
-        if len(results) >= 5:
-            break
-    if not results:
-        print("yt-dlp stderr tail:", (r.stderr or "")[-600:])
-        sys.exit("hasil pencarian kosong")
-    with open("results.json", "w", encoding="utf-8") as f:
-        json.dump(results, f, ensure_ascii=False)
-    print(f"OK results.json {len(results)} entries")
-
-
-def _innertube_player_audio(video_id):
-    body = json.dumps({
-        "context": {"client": {"clientName": "ANDROID_VR", "clientVersion": "1.65.10",
-                               "deviceMake": "Oculus", "deviceModel": "Quest 3",
-                               "androidSdkVersion": 32, "platform": "TV", "hl": "en", "gl": "US"}},
-        "videoId": video_id,
-        "playbackContext": {"contentPlaybackContext": {"vis": 0}},
-    }).encode()
-    req = urllib.request.Request(
-        "https://youtubei.googleapis.com/youtubei/v1/player?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11IcWvY",
-        data=body, headers={"Content-Type": "application/json", "User-Agent": UA}, method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        data = json.loads(resp.read().decode("utf-8", "ignore"))
-    fmts = ((data.get("streamingData") or {}).get("adaptiveFormats")) or []
-    audios = [f for f in fmts if str(f.get("mimeType", "")).startswith("audio/") and f.get("url")]
-    if not audios:
-        raise RuntimeError("tidak ada format audio")
-    audios.sort(key=lambda f: f.get("bitrate") or 0, reverse=True)
-    for pref, ext in (("audio/mp4", "m4a"), ("audio/webm", "webm")):
-        for f in audios:
-            if str(f.get("mimeType", "")).startswith(pref):
-                return f["url"], ext
-    return audios[0]["url"], "m4a"
-
-
-def do_playaudio(url):
-    m = re.search(r"[?&]v=([A-Za-z0-9_-]{6,})", url) or re.search(r"youtu\.be/([A-Za-z0-9_-]{6,})", url)
-    # 1) jalur cepat Innertube (tanpa yt-dlp/ffmpeg)
-    if m:
-        try:
-            stream_url, ext = _innertube_player_audio(m.group(1))
-            status, raw = fetch(stream_url)
-            dest = f"audio.{ext}"
-            with open(dest, "wb") as fh:
-                fh.write(raw)
-            print(f"OK {dest} {len(raw)} bytes (innertube)")
-            return
-        except Exception as e:
-            print("innertube playaudio error:", str(e)[:200])
-    # 1b) jalur Cobalt API: server cobalt yang mengekstrak dari YouTube,
-    # bypass bot-check IP runner (yt-dlp sering ditolak dari datacenter)
+    print("search stdout tail:", (r.stdout or "")[-400:])
+    print("search stderr tail:", (r.stderr or "")[-600:])
+    if r.returncode != 0:
+        sys.exit("gagal search youtube")
     try:
-        _body = json.dumps({"url": url, "downloadMode": "audio", "audioFormat": "mp3", "audioBitrate": "128"}).encode()
-        _status, _raw = fetch("https://api.cobalt.tools/", data=_body, headers={"Accept": "application/json", "Content-Type": "application/json"}, timeout=60)
-        _data = json.loads(_raw.decode("utf-8", "ignore"))
-        if _data.get("status") in ("tunnel", "redirect") and _data.get("url"):
-            _st2, _raw2 = fetch(_data["url"], timeout=120)
-            if _raw2:
-                with open("audio.mp3", "wb") as fh:
-                    fh.write(_raw2)
-                print(f"OK audio.mp3 {len(_raw2)} bytes (cobalt)")
-                return
-        print("cobalt status:", _data.get("status"), str(_data.get("error"))[:200])
+        data = json.loads(r.stdout)
     except Exception as e:
-        _extra = ""
-        try:
-            import urllib.error as _ue
-            if isinstance(e, _ue.HTTPError):
-                _extra = e.read().decode("utf-8", "ignore")[:300]
-        except Exception:
-            pass
-        print("cobalt playaudio error:", str(e)[:200], _extra)
-    # 1b2) jalur login cookies: client web/web_safari + UA Firefox Android
-    # (cookie berasal dari Firefox di HP; UA tidak cocok membuat Google balas 403)
-    try:
-        import os as _os
-        _has_cookies = _os.path.exists("cookies.txt")
-    except Exception:
-        _has_cookies = False
-    if _has_cookies:
-        for _logged_client in ("web", "web_safari"):
-            if run_ytdlp(["--user-agent", "Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0", "--extractor-args", f"youtube:player_client={_logged_client}", "-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio", "-o", "audio.m4a", url], "audio.m4a"):
-                print("OK audio.m4a (cookies client=" + _logged_client + ")")
-                return
-    # 1c) jalur getpot-wpc: Chrome asli mencetak PO token (guest, tanpa login)
-    # client mweb/tv/web_safari dipilih agar alur PO token jalan sebelum LOGIN_REQUIRED
-    for _client in ("mweb,tv,web_safari", "mweb"):
-        if run_ytdlp(["--extractor-args", f"youtube:player_client={_client}", "-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio", "-o", "audio.m4a", url], "audio.m4a"):
-            print("OK audio.m4a (getpot-wpc client=" + _client + ")")
-            return
-    # 2) fallback yt-dlp unduh audio m4a/webm langsung (tanpa ffmpeg)
-    for extra in ([], ["--js-runtimes", "node"], ["--extractor-args", "youtube:player_client=android_vr"], ["--extractor-args", "youtube:player_client=ios"]):
-        if run_ytdlp(extra + ["-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio", "-o", "audio.m4a", url], "audio.m4a"):
-            return
-    sys.exit("gagal mengambil audio")
+        sys.exit(f"output search tidak valid: {e}")
+    results = []
+    for ent in (data.get("entries") or [])[:5]:
+        if not ent or not ent.get("id"):
+            continue
+        results.append({
+            "id": ent.get("id"),
+            "title": ent.get("title") or ent.get("id"),
+            "channel": ent.get("channel") or ent.get("uploader") or "",
+            "duration": ent.get("duration") or 0,
+            "url": ent.get("url") or f"https://www.youtube.com/watch?v={ent.get('id')}",
+        })
+    with open("results.json", "w") as f:
+        json.dump(results, f)
+    print(f"OK results.json {len(results)} items")
 
 
 def main():
@@ -385,11 +190,9 @@ def main():
     if fmt == "tts":
         do_tts(url)
         return
-    if fmt == "playsearch":
-        do_playsearch(url)
-        return
-    if fmt == "playaudio":
-        do_playaudio(url)
+
+    if fmt == "search":
+        do_search(url)
         return
 
     is_tt = "tiktok" in host
@@ -437,12 +240,11 @@ def main():
         sys.exit("gagal mengambil video tiktok tanpa watermark")
 
     if is_yt:
-        for extra in ([], ["--js-runtimes", "node"]):
-            if run_ytdlp(extra + [
-                "-f", "bv*[ext=mp4][vcodec^=avc1][height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[ext=mp4]/b",
-                "--merge-output-format", "mp4", "-o", "video.mp4", url,
-            ], "video.mp4"):
-                return
+        if run_ytdlp([
+            "-f", "bv*[ext=mp4][vcodec^=avc1][height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[ext=mp4]/b",
+            "--merge-output-format", "mp4", "-o", "video.mp4", url,
+        ], "video.mp4"):
+            return
         sys.exit("gagal mengambil video youtube")
 
     if is_fb:
