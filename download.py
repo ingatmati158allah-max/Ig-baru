@@ -140,6 +140,43 @@ def do_tts(raw_text):
     print(f"OK audio.mp3 {sum(len(p) for p in parts)} bytes")
 
 
+def do_playsearch(query):
+    r = subprocess.run(
+        ["yt-dlp", "--dump-json", "--flat-playlist", "--no-warnings", f"ytsearch5:{query}"],
+        capture_output=True, text=True, timeout=300,
+    )
+    results = []
+    for line in (r.stdout or "").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            e = json.loads(line)
+        except Exception:
+            continue
+        if e.get("id") and e.get("title"):
+            results.append({
+                "id": e.get("id"),
+                "title": e.get("title"),
+                "uploader": e.get("uploader") or e.get("channel") or "",
+                "duration": e.get("duration") or 0,
+            })
+        if len(results) >= 5:
+            break
+    if not results:
+        print("yt-dlp stderr tail:", (r.stderr or "")[-600:])
+        sys.exit("hasil pencarian kosong")
+    with open("results.json", "w", encoding="utf-8") as f:
+        json.dump(results, f, ensure_ascii=False)
+    print(f"OK results.json {len(results)} entries")
+
+
+def do_playaudio(url):
+    if run_ytdlp(["-x", "--audio-format", "mp3", "-o", "audio.mp3", url], "audio.mp3"):
+        return
+    sys.exit("gagal mengambil audio")
+
+
 def main():
     url = sys.argv[1]
     fmt = sys.argv[2] if len(sys.argv) > 2 else "full"
@@ -148,6 +185,12 @@ def main():
 
     if fmt == "tts":
         do_tts(url)
+        return
+    if fmt == "playsearch":
+        do_playsearch(url)
+        return
+    if fmt == "playaudio":
+        do_playaudio(url)
         return
 
     is_tt = "tiktok" in host
