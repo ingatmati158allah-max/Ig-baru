@@ -39,6 +39,29 @@ def ensure_ytdlp():
     except Exception as e:
         print("pip install yt-dlp gagal:", str(e)[:160])
         return False
+    # Patch encoding nodriver: file cdp/*.py mengandung byte latin-1 (mis. ±) tanpa deklarasi
+    # encoding -> SyntaxError di Python 3.12+. Transcode latin-1 -> utf-8 bila gagal decode.
+    try:
+        import site as _site
+        from pathlib import Path as _Path
+        _patched = 0
+        for _base in (_site.getsitepackages() + [_site.getusersitepackages()]):
+            _root = _Path(_base) / "nodriver"
+            if not _root.exists():
+                continue
+            for _f in _root.rglob("*.py"):
+                try:
+                    _raw = _f.read_bytes()
+                    _raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    _f.write_bytes(_raw.decode("latin-1").encode("utf-8"))
+                    _patched += 1
+                except Exception:
+                    pass
+        if _patched:
+            print(f"nodriver encoding di-patch: {_patched} file")
+    except Exception as e:
+        print("patch nodriver gagal:", str(e)[:160])
     return shutil.which("yt-dlp") is not None
 
 
