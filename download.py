@@ -342,7 +342,8 @@ def do_playaudio(url):
         _pi = subprocess.run([sys.executable, "-c", "import yt_dlp_plugins.extractor.getpot_wpc; print('WPC_IMPORT_OK')"], capture_output=True, text=True, timeout=120)
         print("WPCIMPORT rc:", _pi.returncode)
         print("WPCIMPORT out:", (_pi.stdout or "")[:300])
-        print("WPCIMPORT err:", (_pi.stderr or "")[-1500:])
+        _errlines = [ln for ln in (_pi.stderr or "").splitlines() if ln.strip()]
+        print("WPCIMPORTLAST:", " | ".join(_errlines[-4:])[:900])
         _pv = subprocess.run([sys.executable, "-c", "import yt_dlp; print('YTDLP_VER', yt_dlp.version.__version__)"], capture_output=True, text=True, timeout=60)
         print("WPCIMPORT ver:", (_pv.stdout or "")[:200], (_pv.stderr or "")[:200])
     except Exception as _e2:
