@@ -239,7 +239,47 @@ def do_playsearch(query):
     print(f"OK results.json {len(results)} entries")
 
 
+def _innertube_player_audio(video_id):
+    body = json.dumps({
+        "context": {"client": {"clientName": "ANDROID_VR", "clientVersion": "1.65.10",
+                               "deviceMake": "Oculus", "deviceModel": "Quest 3",
+                               "androidSdkVersion": 32, "platform": "TV", "hl": "en", "gl": "US"}},
+        "videoId": video_id,
+        "playbackContext": {"contentPlaybackContext": {"vis": 0}},
+    }).encode()
+    req = urllib.request.Request(
+        "https://youtubei.googleapis.com/youtubei/v1/player?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11IcWvY",
+        data=body, headers={"Content-Type": "application/json", "User-Agent": UA}, method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = json.loads(resp.read().decode("utf-8", "ignore"))
+    fmts = ((data.get("streamingData") or {}).get("adaptiveFormats")) or []
+    audios = [f for f in fmts if str(f.get("mimeType", "")).startswith("audio/") and f.get("url")]
+    if not audios:
+        raise RuntimeError("tidak ada format audio")
+    audios.sort(key=lambda f: f.get("bitrate") or 0, reverse=True)
+    for pref, ext in (("audio/mp4", "m4a"), ("audio/webm", "webm")):
+        for f in audios:
+            if str(f.get("mimeType", "")).startswith(pref):
+                return f["url"], ext
+    return audios[0]["url"], "m4a"
+
+
 def do_playaudio(url):
+    m = re.search(r"[?&]v=([A-Za-z0-9_-]{6,})", url) or re.search(r"youtu\.be/([A-Za-z0-9_-]{6,})", url)
+    # 1) jalur cepat Innertube (tanpa yt-dlp/ffmpeg)
+    if m:
+        try:
+            stream_url, ext = _innertube_player_audio(m.group(1))
+            status, raw = fetch(stream_url)
+            dest = f"audio.{ext}"
+            with open(dest, "wb") as fh:
+                fh.write(raw)
+            print(f"OK {dest} {len(raw)} bytes (innertube)")
+            return
+        except Exception as e:
+            print("innertube playaudio error:", str(e)[:200])
+    # 2) fallback yt-dlp (butuh install di workflow)
     for extra in ([], ["--js-runtimes", "node"], ["--extractor-args", "youtube:player_client=android_vr"], ["--extractor-args", "youtube:player_client=ios"]):
         if run_ytdlp(extra + ["-x", "--audio-format", "mp3", "-o", "audio.mp3", url], "audio.mp3"):
             return
