@@ -240,8 +240,9 @@ def do_playsearch(query):
 
 
 def do_playaudio(url):
-    if run_ytdlp(["-x", "--audio-format", "mp3", "-o", "audio.mp3", url], "audio.mp3"):
-        return
+    for extra in ([], ["--js-runtimes", "node"], ["--extractor-args", "youtube:player_client=ios"]):
+        if run_ytdlp(extra + ["-x", "--audio-format", "mp3", "-o", "audio.mp3", url], "audio.mp3"):
+            return
     sys.exit("gagal mengambil audio")
 
 
@@ -306,11 +307,12 @@ def main():
         sys.exit("gagal mengambil video tiktok tanpa watermark")
 
     if is_yt:
-        if run_ytdlp([
-            "-f", "bv*[ext=mp4][vcodec^=avc1][height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[ext=mp4]/b",
-            "--merge-output-format", "mp4", "-o", "video.mp4", url,
-        ], "video.mp4"):
-            return
+        for extra in ([], ["--js-runtimes", "node"]):
+            if run_ytdlp(extra + [
+                "-f", "bv*[ext=mp4][vcodec^=avc1][height<=1080]+ba[ext=m4a]/bv*[height<=1080]+ba/b[ext=mp4]/b",
+                "--merge-output-format", "mp4", "-o", "video.mp4", url,
+            ], "video.mp4"):
+                return
         sys.exit("gagal mengambil video youtube")
 
     if is_fb:
