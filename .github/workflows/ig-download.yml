@@ -15,31 +15,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install yt-dlp
-        if: inputs.format != 'tts' && inputs.format != 'playsearch' && inputs.format != 'playaudio' && inputs.format != 'playaudio'
-        run: pip install -q "yt-dlp[default]"
-      - name: Install ffmpeg
-        if: inputs.format != 'tts' && inputs.format != 'playsearch' && inputs.format != 'playaudio'
+        run: pip install -q yt-dlp
+      - name: Install ffmpeg (skip untuk search .play agar cepat)
+        if: ${{ inputs.format != 'search' }}
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - name: Ensure Chrome (untuk getpot-wpc)
-        if: inputs.format == 'playaudio' || inputs.format == 'full' || inputs.format == 'audiomp3'
-        run: |
-          if ! (which google-chrome google-chrome-stable chromium chromium-browser 2>/dev/null | grep -q .); then
-            echo "Chrome tidak ada, install google-chrome-stable..."
-            wget -q https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -O /tmp/chrome.deb
-            sudo apt-get install -y -qq /tmp/chrome.deb
-          fi
-          which google-chrome google-chrome-stable chromium chromium-browser 2>/dev/null | head -1 || echo "PERINGATAN: Chrome tetap tidak ditemukan"
-      - name: Setup Deno (JS solver YouTube/EJS)
-        if: inputs.format == 'playaudio' || inputs.format == 'full' || inputs.format == 'audiomp3'
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-      - name: YouTube cookies (opsional, dari secret YOUTUBE_COOKIES_B64)
+      - name: Siapkan cookie YouTube bila secret ada
         env:
-          YT_COOKIES_B64: ${{ secrets.YOUTUBE_COOKIES_B64 }}
+          YT_COOKIE_B64: ${{ secrets.YT_COOKIE_B64 }}
         run: |
-          if [ -n "$YT_COOKIES_B64" ]; then echo "$YT_COOKIES_B64" | base64 -d > cookies.txt; echo "cookies.txt terpasang"; fi
-      - name: Download video (IG/TikTok/YT/FB/CapCut)
+          if [ -n "$YT_COOKIE_B64" ]; then
+            printf '%s' "$YT_COOKIE_B64" | base64 -d > cookies.txt
+            echo "cookies.txt siap (dari secret, tidak di-commit)"
+          else
+            echo "tanpa cookie (secret YT_COOKIE_B64 kosong)"
+          fi
+      - name: Download video (IG/TikTok/YT/FB/CapCut) / search .play
         env:
           INPUT_URL: ${{ inputs.url }}
           INPUT_FORMAT: ${{ inputs.format }}
@@ -50,8 +40,6 @@ jobs:
           path: |
             video.mp4
             audio.mp3
-            audio.m4a
-            audio.webm
             results.json
           if-no-files-found: warn
           retention-days: 1
