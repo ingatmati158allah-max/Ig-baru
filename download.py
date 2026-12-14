@@ -35,7 +35,7 @@ def ensure_ytdlp():
         return True
     print("yt-dlp belum ada, install malas-malasan...")
     try:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yt-dlp[default]"], timeout=300, check=False)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yt-dlp[default]", "yt-dlp-getpot-wpc"], timeout=300, check=False)
     except Exception as e:
         print("pip install yt-dlp gagal:", str(e)[:160])
         return False
@@ -328,6 +328,12 @@ def do_playaudio(url):
         except Exception:
             pass
         print("cobalt playaudio error:", str(e)[:200], _extra)
+    # 1c) jalur getpot-wpc: Chrome asli mencetak PO token (guest, tanpa login)
+    # client mweb/tv/web_safari dipilih agar alur PO token jalan sebelum LOGIN_REQUIRED
+    for _client in ("mweb,tv,web_safari", "mweb"):
+        if run_ytdlp(["--extractor-args", f"youtube:player_client={_client}", "-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio", "-o", "audio.m4a", url], "audio.m4a"):
+            print("OK audio.m4a (getpot-wpc client=" + _client + ")")
+            return
     # 2) fallback yt-dlp unduh audio m4a/webm langsung (tanpa ffmpeg)
     for extra in ([], ["--js-runtimes", "node"], ["--extractor-args", "youtube:player_client=android_vr"], ["--extractor-args", "youtube:player_client=ios"]):
         if run_ytdlp(extra + ["-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio", "-o", "audio.m4a", url], "audio.m4a"):
