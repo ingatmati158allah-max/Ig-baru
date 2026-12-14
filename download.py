@@ -75,11 +75,77 @@ def tiktok_nowm(url):
     return d.get("hdplay") or d.get("play"), d.get("music")
 
 
+
+def strip_emoji(text):
+    text = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def detect_lang(text):
+    if re.search(r"[\u3040-\u30ff]", text):
+        return "ja"
+    if re.search(r"[\u4e00-\u9fff]", text):
+        return "zh-CN"
+    if re.search(r"[\uac00-\ud7af]", text):
+        return "ko"
+    if re.search(r"[\u0600-\u06ff]", text):
+        return "ar"
+    if re.search(r"[\u0400-\u04ff]", text):
+        return "ru"
+    words = set(re.findall(r"[a-z]+", text.lower()))
+    id_words = {"halo", "yang", "dan", "di", "ke", "dari", "untuk", "dengan", "ini", "itu", "saya", "aku", "kamu", "apa", "kabar", "ganteng", "cantik", "terima", "kasih", "tolong", "selamat", "pagi", "malam"}
+    en_words = {"hello", "thank", "thanks", "you", "the", "and", "is", "are", "what", "your", "please", "good", "morning"}
+    return "id" if len(words & id_words) >= len(words & en_words) else "en"
+
+
+def chunk_text(text, max_len=150):
+    chunks = []
+    cur = ""
+    for word in text.split():
+        if cur and len(cur) + 1 + len(word) > max_len:
+            chunks.append(cur)
+            cur = word
+        else:
+            cur = (cur + " " + word).strip()
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def do_tts(raw_text):
+    text = strip_emoji(raw_text)
+    if not text:
+        sys.exit("teks kosong setelah emoji dibuang")
+    if len(text) > 500:
+        sys.exit("teks melebihi 500 karakter")
+    lang = detect_lang(text)
+    chunks = chunk_text(text, 150)
+    print(f"tts lang={lang} chars={len(text)} chunks={len(chunks)}")
+    parts = []
+    for ch in chunks:
+        url = (
+            "https://translate.google.com/translate_tts"
+            f"?ie=UTF-8&client=tw-ob&tl={lang}&q={urllib.parse.quote(ch)}"
+        )
+        status, raw = fetch(url)
+        print(f"chunk HTTP {status} len={len(raw)}")
+        if len(raw) < 500:
+            sys.exit("respons TTS tidak valid")
+        parts.append(raw)
+    with open("audio.mp3", "wb") as f:
+        f.write(b"".join(parts))
+    print(f"OK audio.mp3 {sum(len(p) for p in parts)} bytes")
+
+
 def main():
     url = sys.argv[1]
     fmt = sys.argv[2] if len(sys.argv) > 2 else "full"
     host = urllib.parse.urlparse(url).hostname or ""
     print(f"kind-host={host} format={fmt} url={url}")
+
+    if fmt == "tts":
+        do_tts(url)
+        return
 
     is_tt = "tiktok" in host
     is_yt = "youtube" in host or "youtu.be" in host
