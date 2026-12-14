@@ -351,6 +351,18 @@ def do_playaudio(url):
         except Exception:
             pass
         print("cobalt playaudio error:", str(e)[:200], _extra)
+    # 1b2) jalur login cookies: client web/web_safari + UA Firefox Android
+    # (cookie berasal dari Firefox di HP; UA tidak cocok membuat Google balas 403)
+    try:
+        import os as _os
+        _has_cookies = _os.path.exists("cookies.txt")
+    except Exception:
+        _has_cookies = False
+    if _has_cookies:
+        for _logged_client in ("web", "web_safari"):
+            if run_ytdlp(["--user-agent", "Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0", "--extractor-args", f"youtube:player_client={_logged_client}", "-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio", "-o", "audio.m4a", url], "audio.m4a"):
+                print("OK audio.m4a (cookies client=" + _logged_client + ")")
+                return
     # 1c) jalur getpot-wpc: Chrome asli mencetak PO token (guest, tanpa login)
     # client mweb/tv/web_safari dipilih agar alur PO token jalan sebelum LOGIN_REQUIRED
     for _client in ("mweb,tv,web_safari", "mweb"):
