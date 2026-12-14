@@ -15,10 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install yt-dlp
-        if: inputs.format != 'tts'
+        if: inputs.format != 'tts' && inputs.format != 'playsearch' && inputs.format != 'playaudio'
         run: pip install -q yt-dlp
       - name: Install ffmpeg
-        if: inputs.format != 'tts'
+        if: inputs.format != 'tts' && inputs.format != 'playsearch' && inputs.format != 'playaudio'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Download video (IG/TikTok/YT/FB/CapCut)
         env:
@@ -31,6 +31,8 @@ jobs:
           path: |
             video.mp4
             audio.mp3
+            audio.m4a
+            audio.webm
             results.json
           if-no-files-found: warn
           retention-days: 1
