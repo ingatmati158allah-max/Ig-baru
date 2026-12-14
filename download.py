@@ -181,6 +181,26 @@ def do_search(query):
     print(f"OK results.json {len(results)} items")
 
 
+def do_cookietest():
+    # Uji cookie untuk checker berkala 12 jam di bot: simulate ekstraksi 1 video uji
+    # (tanpa download). Berhasil = cookie diterima YouTube di runner (tidak bot-check).
+    test_ids = ["LFrW8ua4oiU", "dQw4w9WgXcQ", "aqz-KE-bpKQ"]
+    for vid in test_ids:
+        url = f"https://www.youtube.com/watch?v={vid}"
+        r = subprocess.run(
+            ["yt-dlp"] + yt_cookie_args() + ["--no-warnings", "--simulate", "-f", "ba/b", "-O", "%(title)s", url],
+            capture_output=True, text=True, timeout=180,
+        )
+        title = (r.stdout or "").strip()
+        if r.returncode == 0 and title:
+            with open("cookiestatus.json", "w") as f:
+                json.dump({"ok": True, "id": vid, "title": title}, f)
+            print(f"OK cookiestatus.json id={vid} title={title[:80]}")
+            return
+        print(f"cookietest {vid} gagal rc={r.returncode}: {(r.stderr or '')[-300:]}")
+    sys.exit("cookietest gagal di semua video uji")
+
+
 def main():
     url = sys.argv[1]
     fmt = sys.argv[2] if len(sys.argv) > 2 else "full"
@@ -193,6 +213,10 @@ def main():
 
     if fmt == "search":
         do_search(url)
+        return
+
+    if fmt == "cookietest":
+        do_cookietest()
         return
 
     is_tt = "tiktok" in host
