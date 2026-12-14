@@ -338,6 +338,15 @@ def do_playaudio(url):
                     print("WPCPROBE:", _line[:320])
     except Exception as _e:
         print("WPCPROBE err:", str(_e)[:200])
+    try:
+        _pi = subprocess.run([sys.executable, "-c", "import yt_dlp_plugins.extractor.getpot_wpc; print('WPC_IMPORT_OK')"], capture_output=True, text=True, timeout=120)
+        print("WPCIMPORT rc:", _pi.returncode)
+        print("WPCIMPORT out:", (_pi.stdout or "")[:300])
+        print("WPCIMPORT err:", (_pi.stderr or "")[-1500:])
+        _pv = subprocess.run([sys.executable, "-c", "import yt_dlp; print('YTDLP_VER', yt_dlp.version.__version__)"], capture_output=True, text=True, timeout=60)
+        print("WPCIMPORT ver:", (_pv.stdout or "")[:200], (_pv.stderr or "")[:200])
+    except Exception as _e2:
+        print("WPCIMPORT err2:", str(_e2)[:200])
     # 1c) jalur getpot-wpc: Chrome asli mencetak PO token (guest, tanpa login)
     # client mweb/tv/web_safari dipilih agar alur PO token jalan sebelum LOGIN_REQUIRED
     for _client in ("mweb,tv,web_safari", "mweb"):
