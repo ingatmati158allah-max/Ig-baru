@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install yt-dlp
-        if: inputs.format != 'tts' && inputs.format != 'playsearch' && inputs.format != 'playaudio'
+        if: inputs.format != 'tts' && inputs.format != 'playsearch' && inputs.format != 'playaudio' && inputs.format != 'playaudio'
         run: pip install -q yt-dlp
       - name: Install ffmpeg
         if: inputs.format != 'tts' && inputs.format != 'playsearch' && inputs.format != 'playaudio'
