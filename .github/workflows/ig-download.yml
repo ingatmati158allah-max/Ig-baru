@@ -17,7 +17,6 @@ jobs:
       - name: Install yt-dlp
         if: inputs.format != 'tts' && inputs.format != 'playsearch'
         run: pip install -q yt-dlp
-        run: pip install -q yt-dlp
       - name: Install ffmpeg
         if: inputs.format != 'tts' && inputs.format != 'playsearch' && inputs.format != 'playaudio'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
