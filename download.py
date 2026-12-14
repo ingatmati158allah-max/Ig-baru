@@ -30,7 +30,11 @@ def save(url, dest):
 
 
 def run_ytdlp(args, outfile=None):
-    r = subprocess.run(["yt-dlp"] + args, capture_output=True, text=True, timeout=600)
+    try:
+        r = subprocess.run(["yt-dlp"] + args, capture_output=True, text=True, timeout=600)
+    except FileNotFoundError:
+        print("yt-dlp tidak tersedia di runner")
+        return False
     print("yt-dlp stdout tail:", (r.stdout or "")[-400:])
     print("yt-dlp stderr tail:", (r.stderr or "")[-600:])
     if r.returncode != 0:
