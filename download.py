@@ -140,10 +140,78 @@ def do_tts(raw_text):
     print(f"OK audio.mp3 {sum(len(p) for p in parts)} bytes")
 
 
+def _walk_video_renderers(obj, out):
+    if isinstance(obj, dict):
+        vr = obj.get("videoRenderer")
+        if isinstance(vr, dict):
+            out.append(vr)
+        for v in obj.values():
+            _walk_video_renderers(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _walk_video_renderers(v, out)
+
+
+def _parse_duration_text(txt):
+    parts = str(txt or "").split(":")
+    try:
+        total = 0
+        for part in parts:
+            total = total * 60 + int(part)
+        return total
+    except Exception:
+        return 0
+
+
+def _innertube_search(query):
+    body = json.dumps({
+        "context": {"client": {"clientName": "WEB", "clientVersion": "2.20250101.00.00", "hl": "en", "gl": "US"}},
+        "query": query,
+    }).encode()
+    req = urllib.request.Request(
+        "https://www.youtube.com/youtubei/v1/search?key=AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11IcWvY",
+        data=body,
+        headers={"User-Agent": UA, "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = json.loads(resp.read().decode("utf-8", "ignore"))
+    renderers = []
+    _walk_video_renderers(data, renderers)
+    results = []
+    seen = set()
+    for vr in renderers:
+        vid = vr.get("videoId")
+        if not vid or vid in seen:
+            continue
+        seen.add(vid)
+        title = "".join((r.get("text") or "") for r in (((vr.get("title") or {}).get("runs")) or []))
+        owner = ""
+        owner_runs = ((vr.get("ownerText") or {}).get("runs")) or []
+        if owner_runs:
+            owner = owner_runs[0].get("text") or ""
+        dur_txt = ((vr.get("lengthText") or {}).get("simpleText")) or ""
+        results.append({"id": vid, "title": title, "uploader": owner, "duration": _parse_duration_text(dur_txt)})
+        if len(results) >= 5:
+            break
+    return results
+
+
 def do_playsearch(query):
+    # 1) Innertube (judul + channel + durasi lengkap, tanpa bot-check)
+    try:
+        results = _innertube_search(query)
+        if results:
+            with open("results.json", "w", encoding="utf-8") as f:
+                json.dump(results, f, ensure_ascii=False)
+            print(f"OK results.json (innertube) {len(results)} entries")
+            return
+    except Exception as e:
+        print("innertube search error:", str(e)[:200])
+    # 2) fallback yt-dlp flat playlist (channel bisa kosong)
     r = subprocess.run(
-        ["yt-dlp", "--dump-json", "--no-warnings", "-I", "1:5", f"ytsearch5:{query}"],
-        capture_output=True, text=True, timeout=600,
+        ["yt-dlp", "--dump-json", "--flat-playlist", "--no-warnings", f"ytsearch5:{query}"],
+        capture_output=True, text=True, timeout=300,
     )
     results = []
     for line in (r.stdout or "").splitlines():
