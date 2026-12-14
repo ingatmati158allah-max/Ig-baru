@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 import subprocess
 import sys
 import urllib.parse
@@ -29,7 +30,22 @@ def save(url, dest):
     return dest
 
 
+def ensure_ytdlp():
+    if shutil.which("yt-dlp"):
+        return True
+    print("yt-dlp belum ada, install malas-malasan...")
+    try:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yt-dlp"], timeout=240, check=False)
+    except Exception as e:
+        print("pip install yt-dlp gagal:", str(e)[:160])
+        return False
+    return shutil.which("yt-dlp") is not None
+
+
 def run_ytdlp(args, outfile=None):
+    if not ensure_ytdlp():
+        print("yt-dlp tidak tersedia di runner")
+        return False
     try:
         r = subprocess.run(["yt-dlp"] + args, capture_output=True, text=True, timeout=600)
     except FileNotFoundError:
