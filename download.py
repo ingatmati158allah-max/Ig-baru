@@ -142,8 +142,8 @@ def do_tts(raw_text):
 
 def do_playsearch(query):
     r = subprocess.run(
-        ["yt-dlp", "--dump-json", "--flat-playlist", "--no-warnings", f"ytsearch5:{query}"],
-        capture_output=True, text=True, timeout=300,
+        ["yt-dlp", "--dump-json", "--no-warnings", "-I", "1:5", f"ytsearch5:{query}"],
+        capture_output=True, text=True, timeout=600,
     )
     results = []
     for line in (r.stdout or "").splitlines():
