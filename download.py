@@ -35,7 +35,7 @@ def ensure_ytdlp():
         return True
     print("yt-dlp belum ada, install malas-malasan...")
     try:
-        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yt-dlp"], timeout=240, check=False)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yt-dlp[default]"], timeout=300, check=False)
     except Exception as e:
         print("pip install yt-dlp gagal:", str(e)[:160])
         return False
@@ -47,7 +47,13 @@ def run_ytdlp(args, outfile=None):
         print("yt-dlp tidak tersedia di runner")
         return False
     try:
-        r = subprocess.run(["yt-dlp"] + args, capture_output=True, text=True, timeout=600)
+        import os
+        extra = []
+        if not any(a.startswith('--remote-components') for a in args):
+            extra += ["--remote-components", "ejs:npm"]
+        if os.path.exists("cookies.txt"):
+            extra += ["--cookies", "cookies.txt"]
+        r = subprocess.run(["yt-dlp"] + extra + args, capture_output=True, text=True, timeout=600)
     except FileNotFoundError:
         print("yt-dlp tidak tersedia di runner")
         return False
@@ -299,6 +305,22 @@ def do_playaudio(url):
             return
         except Exception as e:
             print("innertube playaudio error:", str(e)[:200])
+    # 1b) jalur Cobalt API: server cobalt yang mengekstrak dari YouTube,
+    # bypass bot-check IP runner (yt-dlp sering ditolak dari datacenter)
+    try:
+        _body = json.dumps({"url": url, "downloadMode": "audio", "audioFormat": "mp3", "audioBitrate": "128"}).encode()
+        _status, _raw = fetch("https://api.cobalt.tools/", data=_body, headers={"Accept": "application/json", "Content-Type": "application/json"}, timeout=60)
+        _data = json.loads(_raw.decode("utf-8", "ignore"))
+        if _data.get("status") in ("tunnel", "redirect") and _data.get("url"):
+            _st2, _raw2 = fetch(_data["url"], timeout=120)
+            if _raw2:
+                with open("audio.mp3", "wb") as fh:
+                    fh.write(_raw2)
+                print(f"OK audio.mp3 {len(_raw2)} bytes (cobalt)")
+                return
+        print("cobalt status:", _data.get("status"), str(_data.get("error"))[:200])
+    except Exception as e:
+        print("cobalt playaudio error:", str(e)[:200])
     # 2) fallback yt-dlp unduh audio m4a/webm langsung (tanpa ffmpeg)
     for extra in ([], ["--js-runtimes", "node"], ["--extractor-args", "youtube:player_client=android_vr"], ["--extractor-args", "youtube:player_client=ios"]):
         if run_ytdlp(extra + ["-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio", "-o", "audio.m4a", url], "audio.m4a"):
