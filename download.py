@@ -320,7 +320,14 @@ def do_playaudio(url):
                 return
         print("cobalt status:", _data.get("status"), str(_data.get("error"))[:200])
     except Exception as e:
-        print("cobalt playaudio error:", str(e)[:200])
+        _extra = ""
+        try:
+            import urllib.error as _ue
+            if isinstance(e, _ue.HTTPError):
+                _extra = e.read().decode("utf-8", "ignore")[:300]
+        except Exception:
+            pass
+        print("cobalt playaudio error:", str(e)[:200], _extra)
     # 2) fallback yt-dlp unduh audio m4a/webm langsung (tanpa ffmpeg)
     for extra in ([], ["--js-runtimes", "node"], ["--extractor-args", "youtube:player_client=android_vr"], ["--extractor-args", "youtube:player_client=ios"]):
         if run_ytdlp(extra + ["-f", "bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio", "-o", "audio.m4a", url], "audio.m4a"):
