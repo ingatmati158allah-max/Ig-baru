@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UNO ONLINE LIHAT SIAPA YANG PALING JAGO</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #171310;
+    color: #f5efe4; min-height: 100vh; padding: 20px 14px 36px;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  .hidden { display: none !important; }
+  h1 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(26px, 7vw, 34px); font-weight: 700; }
+  h1 .g { color: #ef5350; }
+  .sub { color: #cfc4b0; font-size: 15px; margin: 6px 0 18px; line-height: 1.55; }
+  .badge-preview {
+    display: inline-block; background: #ffb300; color: #3a2400; font-weight: 800; font-size: 11px;
+    padding: 3px 10px; border-radius: 999px; letter-spacing: .5px; vertical-align: middle;
+  }
+  .cardbox {
+    background: #241c17; border: 1px solid #453729; border-radius: 12px;
+    padding: 24px 20px; box-shadow: 0 10px 24px rgba(0,0,0,.35); margin-bottom: 16px;
+  }
+  label { display:block; font-size:13px; font-weight:700; color:#e8dcc3; margin:0 0 7px 2px; }
+  input {
+    width:100%; padding:14px 16px; margin-bottom:16px; border-radius:10px; border:2px solid #4a3a2c;
+    background: #171310; color:#fff; font-size:17px; outline:none;
+  }
+  input:focus { border-color:#ef5350; box-shadow: 0 0 0 3px rgba(229,57,53,.25); }
+  button {
+    font-family: inherit; cursor: pointer; border: none; border-radius: 10px; color: #fff; font-weight: 800;
+  }
+  .btn-main {
+    width:100%; min-height:52px; display:flex; align-items:center; justify-content:center; padding:15px 16px; font-size:17px; background: #c62828;
+    box-shadow: 0 8px 18px rgba(0,0,0,.4); transition: transform .12s ease, filter .15s ease;
+  }
+  .btn-main:active { transform: scale(.98); }
+  .btn-sub {
+    width:100%; min-height:48px; display:flex; align-items:center; justify-content:center; padding:12px 16px; font-size:15px; background: #2e251f; border:1px solid #574739; margin-top:10px;
+  }
+  .room-link {
+    display:none; margin-top:14px; padding:12px; border-radius:10px; background:#171310;
+    border:1px dashed rgba(255,255,255,.35); font-size:13px; word-break:break-all; line-height:1.5;
+  }
+  .room-link code { color:#8be9fd; }
+  .room-code-big { font-size:26px; font-weight:900; letter-spacing:4px; color:#ffd740; font-family: ui-monospace, monospace; }
+  .note { font-size:12px; color:#cfc4b0; margin-top:12px; line-height:1.55; }
+
+  .table-scene { background:#1b5e20; border:3px solid #0d3312; border-radius:22px; padding:14px 12px 12px; margin-bottom:12px; box-shadow: inset 0 0 40px rgba(0,0,0,.35); }
+  .seats { display:flex; gap:10px; }
+  .seats-top { margin-bottom:10px; }
+  .seats-bottom { margin-top:10px; }
+  .seat { text-align:center; flex:1; min-width:0; padding:9px 4px 8px; border-radius:14px; background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.16); }
+  .seat.active { outline: 3px solid #ffd740; outline-offset: -3px; }
+  .seat .avatar {
+    width:42px; height:42px; margin:0 auto 4px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-weight:900; font-size:16px; color:#fff; border:2px solid rgba(255,255,255,.85);
+  }
+  .seat .pname { font-size:12px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .seat .pcount { font-size:12px; color:#e8f5e9; margin-top:2px; }
+  .seat .uno-badge { display:none; margin-top:4px; font-size:11px; font-weight:900; color:#3a2400; background:#ffd740; border-radius:999px; padding:2px 8px; }
+  .seat.has-uno .uno-badge { display:inline-block; animation: pulse .7s ease-in-out infinite; }
+  .mini-backs { display:flex; justify-content:center; margin-top:6px; min-height:25px; }
+  .mini-back { width:15px; height:23px; border-radius:3px; background:#263238; border:2px solid #fff; margin-left:-7px; box-shadow:0 2px 5px rgba(0,0,0,.35); }
+  .mini-back:first-child { margin-left:0; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+
+  .table {
+    display:flex; align-items:center; justify-content:center; gap:18px; padding:4px 0;
+  }
+  .pile { text-align:center; }
+  .pile-label { font-size:12px; color:#ffffff; margin-top:6px; font-weight:700; }
+  .ucard {
+    width:104px; height:146px; border-radius:14px; border:4px solid #fff; position:relative;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 12px 24px rgba(0,0,0,.4); transition: transform .12s ease, box-shadow .12s ease;
+    font-family:"Arial Black", system-ui, sans-serif; user-select:none;
+  }
+  .ucard::after {
+    content:""; position:absolute; width:78px; height:56px; background:#fff; border-radius:50%;
+    transform: rotate(-24deg);
+  }
+  .ucard .val { position:relative; z-index:1; font-size:44px; font-weight:900; }
+  .ucard .corner { position:absolute; top:6px; left:9px; font-size:17px; font-weight:900; color:#fff; z-index:1; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+  .ucard.cR { background:#d32f2f; } .ucard.cR .val { color:#d32f2f; }
+  .ucard.cY { background:#f9a825; } .ucard.cY .val { color:#b26a00; } .ucard.cY .corner { color:#5d4037; }
+  .ucard.cG { background:#2e7d32; } .ucard.cG .val { color:#2e7d32; }
+  .ucard.cB { background:#1565c0; } .ucard.cB .val { color:#1565c0; }
+  .ucard.cW { background: linear-gradient(135deg,#d32f2f 0 25%,#f9a825 25% 50%,#2e7d32 50% 75%,#1565c0 75% 100%); }
+  .ucard.draw-pile { background: #263238; }
+  .ucard.cW .val { color:#263238; font-size:19px; }
+  .draw-pile { cursor:pointer; transition: transform .1s; }
+  .draw-pile:active { transform: scale(.95); }
+  .draw-pile .back-pattern {
+    position:absolute; inset:10px; border-radius:10px; border:2px solid rgba(255,255,255,.65);
+    display:flex; align-items:center; justify-content:center; font-weight:900; font-size:22px; color:#fff;
+    text-shadow:0 2px 6px rgba(0,0,0,.5);
+  }
+  .ucard.playable { cursor:pointer; outline:3px solid #ffd740; outline-offset:2px; box-shadow:0 14px 28px rgba(0,0,0,.45); }
+  .ucard.playable:hover { transform: translateY(-6px); }
+  .ucard.dim { opacity:.55; }
+
+  #notice {
+    min-height: 42px; text-align:center; font-size:14px; line-height:1.45; color:#ffe082;
+    background: rgba(255,179,0,.12); border:1px solid rgba(255,179,0,.35); border-radius:12px;
+    padding:9px 12px; margin-bottom:12px;
+  }
+  .hand-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .hand-head .who { font-weight:800; font-size:15px; }
+  #unoBtn {
+    display:none; background:#ffd740; color:#3a2400; padding:12px 22px; min-height:48px; font-size:16px; font-weight:900;
+    border-radius:999px; animation: pulse .6s ease-in-out infinite; box-shadow:0 8px 20px rgba(0,0,0,.35);
+  }
+  #unoBtn.show { display:inline-block; }
+  .hand { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; }
+  .hand .ucard { width:74px; height:104px; border-width:3px; }
+  .hand .ucard::after { width:56px; height:40px; }
+  .hand .ucard .val { font-size:32px; }
+  .hand .ucard.cW .val { font-size:14px; }
+  .hand .ucard .corner { font-size:13px; }
+  .turn-info { text-align:center; font-size:13px; color:#cbbcf5; margin-top:8px; }
+
+  #colorModal {
+    position:fixed; inset:0; background:rgba(5,2,18,.78); display:none; align-items:center; justify-content:center; z-index:50;
+  }
+  #colorModal.show { display:flex; }
+  .modal-box { position:relative; background:#241c17; border:1px solid #574739; border-radius:12px; padding:22px; text-align:center; width:min(92vw,360px); }
+  .modal-box h2 { margin-bottom:14px; font-size:20px; }
+  .color-close { position:absolute; top:6px; right:8px; width:44px; height:44px; min-height:44px; padding:0; background:transparent; color:#f5efe4; font-size:24px; line-height:1; border-radius:8px; }
+  .color-close:focus-visible { outline:3px solid #ffd740; outline-offset:2px; }
+  .color-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .color-btn { min-height:52px; padding:14px 0; font-size:17px; border-radius:10px; }
+  .col-R { background:#d32f2f; } .col-Y { background:#f9a825; color:#3a2400 !important; }
+  .col-G { background:#2e7d32; } .col-B { background:#1565c0; }
+
+  #winOverlay {
+    position:fixed; inset:0; background:rgba(5,2,18,.82); display:none; align-items:center; justify-content:center; z-index:60;
+  }
+  #winOverlay.show { display:flex; }
+  .win-box { text-align:center; padding:28px 22px; }
+  .win-box .trophy { font-size:74px; animation: floaty 1.6s ease-in-out infinite; }
+  .win-box h2 { font-size:30px; margin:8px 0 16px; }
+  .hint { font-size:12px; color:#cfc4b0; margin:-6px 0 14px 2px; line-height:1.5; }
+  #roomCode { text-transform:uppercase; }
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:24px; }
+  .step { border-top:2px solid #574739; padding:10px 8px 0; font-size:12px; color:#d8cfc0; line-height:1.5; }
+  .step b { display:block; font-family:Georgia, "Times New Roman", serif; font-size:20px; color:#ef5350; margin-bottom:4px; }
+  button:focus-visible, input:focus-visible { outline:3px solid #ffd740; outline-offset:2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .mini-card, .win-box .trophy, #unoBtn, .seat .uno-badge { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="homeScreen">
+    <h1><span class="g">UNO</span> ONLINE LIHAT SIAPA YANG PALING JAGO</h1>
+    <p class="sub">MAIN UNO LIHAT SIAPA YANG PALING JAGO - DAFTAR KE WHATSAPP<br>PERMAINAN DI TERUSKAN DI BROWSER INI☑️<br><span class="badge-preview">PREVIEW</span> Pemain lain disimulasikan di browser ini untuk mencoba tampilan & alurnya.</p>
+
+    <div class="cardbox">
+      <label for="myName">NOMOR KAMU YANG DIPAKAI DAFTAR UNO DI WHATSAPP (biar ga ada orang iseng pengacau)</label>
+      <input id="myName" type="tel" inputmode="tel" placeholder="Contoh: 081234567890" maxlength="16" autocomplete="tel">
+      <p class="hint">Nama pemain diambil dari profil WhatsApp kamu; kalau tidak ada, tampil nomornya.</p>
+      <label for="roomCode">MASUKAN KODE REDEEM YANG DIKIRIM BOT DI WHATSAPP</label>
+      <input id="roomCode" type="text" placeholder="Contoh: ABC123" maxlength="8" autocomplete="off" style="text-transform:uppercase">
+      <button class="btn-main" id="createBtn" type="button">Buat Room Baru</button>
+      <button class="btn-sub" id="joinBtn" type="button">Gabung Room Pakai Kode</button>
+      <div class="room-link" id="roomLinkBox"></div>
+      <p class="note">Bagikan link/kode room itu ke temanmu. Di versi online penuh, teman yang membuka link akan masuk ke room yang sama.</p>
+    </div>
+
+    <div class="steps">
+      <div class="step"><b>1</b>Buat room &amp; bagikan linknya</div>
+      <div class="step"><b>2</b>Teman masuk pakai kode room</div>
+      <div class="step"><b>3</b>Habiskan kartu, teriak UNO!</div>
+    </div>
+  </div>
+
+  <div id="gameScreen" class="hidden">
+    <div class="table-scene">
+      <div class="seats seats-top" id="seatsTop"></div>
+      <div class="table">
+      <div class="pile">
+        <div class="ucard draw-pile cW" id="drawPile" title="Ambil kartu" role="button" tabindex="0" aria-label="Ambil kartu"><div class="back-pattern">UNO</div></div>
+        <div class="pile-label">AMBIL KARTU</div>
+      </div>
+      <div class="pile">
+        <div class="ucard" id="discardPile"><span class="val">7</span></div>
+        <div class="pile-label">DI MEJA</div>
+      </div>
+      </div>
+      <div class="seats seats-bottom" id="seatsBottom"></div>
+    </div>
+    <div id="notice">Permainan dimulai!</div>
+    <div class="hand-head">
+      <span class="who" id="handWho">Kartu kamu</span>
+      <button id="unoBtn" type="button">📢 UNO!</button>
+    </div>
+    <div class="hand" id="hand"></div>
+    <p class="turn-info" id="turnInfo"></p>
+    <button class="btn-sub" id="leaveBtn" type="button">Keluar ke Lobby</button>
+  </div>
+
+</div>
+
+<div id="colorModal">
+  <div class="modal-box">
+    <button class="color-close" id="colorClose" type="button" aria-label="Tutup pemilih warna">×</button>
+    <h2>Pilih Warna</h2>
+    <div class="color-grid">
+      <button class="color-btn col-R" data-color="R" type="button">🔴 Merah</button>
+      <button class="color-btn col-Y" data-color="Y" type="button">🟡 Kuning</button>
+      <button class="color-btn col-G" data-color="G" type="button">🟢 Hijau</button>
+      <button class="color-btn col-B" data-color="B" type="button">🔵 Biru</button>
+    </div>
+  </div>
+</div>
+
+<div id="winOverlay">
+  <div class="win-box">
+    <div class="trophy">🏆</div>
+    <h2 id="winText">Menang!</h2>
+    <button class="btn-main" id="againBtn" type="button" style="width:auto;padding-left:34px;padding-right:34px;">🎴 Main Lagi</button>
+  </div>
+</div>
+
+<script>
+const COLORS = ['R', 'Y', 'G', 'B'];
+const COLOR_NAMES = { R: 'Merah', Y: 'Kuning', G: 'Hijau', B: 'Biru' };
+const COLOR_HEX = { R: '#d32f2f', Y: '#f9a825', G: '#2e7d32', B: '#1565c0' };
+const BOT_NAMES = ['62812•••4471', '62819•••8830', '62877•••2214', '62831•••9902'];
+
+let players = [];
+let deck = [];
+let discard = [];
+let currentColor = 'R';
+let turnIndex = 0;
+let direction = 1;
+let pendingColorFor = -1;
+let pendingWildIndex = -1;
+let skipAfterColor = false;
+let pendingUnoHuman = false;
+let gameOver = false;
+let botTimer = null;
+let myName = '';
+function normalizePhone(raw) {
+  let d = String(raw || '').replace(/[^0-9]/g, '');
+  if (d.startsWith('0')) d = '62' + d.slice(1);
+  else if (d.startsWith('8')) d = '62' + d;
+  return d;
+}
+function phonePlayerName() {
+  const phone = normalizePhone(document.getElementById('myName').value);
+  if (!/^62\d{8,13}$/.test(phone)) {
+    alert('Isi nomor WhatsApp kamu yang terdaftar di UNO ya (awali 08 atau 62).');
+    document.getElementById('myName').focus();
+    return null;
+  }
+  return phone;
+}
+let roomCodeGlobal = '';
+
+function parseCard(card) {
+  if (card === 'W' || card === 'W4') return { color: 'W', value: card };
+  return { color: card[0], value: card.slice(1) };
+}
+function cardShort(card) {
+  const p = parseCard(card);
+  if (p.value === 'S') return '🚫';
+  if (p.value === 'R') return '🔄';
+  if (p.value === 'W') return 'WILD';
+  return p.value;
+}
+function cardLabel(card) {
+  const p = parseCard(card);
+  const emoji = { R: '🔴', Y: '🟡', G: '🟢', B: '🔵', W: '🌈' }[p.color] || '⬜';
+  const v = p.value === 'S' ? 'Skip' : p.value === 'R' ? 'Reverse' : p.value === 'W' ? 'Wild' : p.value === 'W4' ? '+4' : p.value;
+  return emoji + ' ' + v;
+}
+function isPlayable(card) {
+  const c = parseCard(card);
+  const t = parseCard(discard[discard.length - 1]);
+  return c.color === 'W' || c.color === currentColor || c.value === t.value;
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+function buildDeck() {
+  const d = [];
+  for (const c of COLORS) {
+    d.push(c + '0');
+    for (let n = 1; n <= 9; n++) d.push(c + n, c + n);
+    for (const v of ['S', 'R', '+2']) d.push(c + v, c + v);
+  }
+  for (let i = 0; i < 4; i++) d.push('W', 'W4');
+  return d;
+}
+function drawCards(count) {
+  const drawn = [];
+  for (let i = 0; i < count; i++) {
+    if (!deck.length) {
+      if (discard.length <= 1) break;
+      const top = discard.pop();
+      deck = shuffle(discard.splice(0));
+      discard = [top];
+    }
+    const c = deck.pop();
+    if (c) drawn.push(c);
+  }
+  return drawn;
+}
+function advance(steps) {
+  const n = players.length;
+  turnIndex = ((turnIndex + direction * steps) % n + n) % n;
+}
+function mostFrequentColor(hand) {
+  const counts = {};
+  for (const c of hand) {
+    const col = parseCard(c).color;
+    if (col !== 'W') counts[col] = (counts[col] || 0) + 1;
+  }
+  let best = 'R', bestN = -1;
+  for (const col of COLORS) {
+    if ((counts[col] || 0) > bestN) { best = col; bestN = counts[col] || 0; }
+  }
+  return best;
+}
+function setNotice(text) {
+  document.getElementById('notice').textContent = text;
+}
+function cardEl(card, clickable) {
+  const p = parseCard(card);
+  const el = document.createElement('div');
+  el.className = 'ucard c' + p.color + (clickable ? ' playable' : ' dim');
+  el.innerHTML = '<span class="corner">' + cardShort(card) + '</span><span class="val">' + cardShort(card) + '</span>';
+  return el;
+}
+function render() {
+  function seatHtml(pl, i) {
+    const isSelf = i === 0;
+    const digits = String(pl.name).replace(/[^0-9]/g, '');
+    const avatarText = isSelf ? 'ME' : (digits.slice(-2) || pl.name.slice(0, 2).toUpperCase());
+    const backs = isSelf ? '' : '<div class="mini-backs">' + Array.from({ length: Math.min(pl.hand.length, 5) }, () => '<span class="mini-back"></span>').join('') + '</div>';
+    return '<div class="seat' + (i === turnIndex ? ' active' : '') + (!isSelf && pl.hand.length === 1 ? ' has-uno' : '') + '">' +
+      '<div class="avatar" style="background:' + COLOR_HEX[COLORS[i % 4]] + '">' + avatarText + '</div>' +
+      '<div class="pname">' + pl.name + '</div>' +
+      '<div class="pcount">🎴 ' + pl.hand.length + ' kartu</div>' + backs +
+      '<span class="uno-badge">UNO!</span></div>';
+  }
+  document.getElementById('seatsTop').innerHTML = [1, 2, 3].filter(i => players[i]).map(i => seatHtml(players[i], i)).join('');
+  const bottomSeats = [];
+  if (players[4]) bottomSeats.push(seatHtml(players[4], 4));
+  bottomSeats.push(seatHtml(players[0], 0));
+  document.getElementById('seatsBottom').innerHTML = bottomSeats.join('');
+
+  const top = discard[discard.length - 1];
+  const disc = document.getElementById('discardPile');
+  disc.className = 'ucard c' + parseCard(top).color;
+  disc.innerHTML = '<span class="corner">' + cardShort(top) + '</span><span class="val">' + cardShort(top) + '</span>';
+
+  const handBox = document.getElementById('hand');
+  handBox.innerHTML = '';
+  const myTurn = turnIndex === 0 && !gameOver;
+  players[0].hand.forEach((card, idx) => {
+    const el = cardEl(card, myTurn && pendingColorFor < 0 && isPlayable(card));
+    el.title = cardLabel(card);
+    if (el.classList.contains('playable')) {
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('aria-label', cardLabel(card));
+      el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); playHumanCard(idx); } });
+    }
+    el.addEventListener('click', () => playHumanCard(idx));
+    handBox.appendChild(el);
+  });
+
+  document.getElementById('handWho').textContent = 'Kartu kamu (' + players[0].hand.length + ')';
+  document.getElementById('unoBtn').classList.toggle('show', pendingUnoHuman && players[0].hand.length === 1 && !gameOver);
+  const arrow = direction === 1 ? '➡️' : '⬅️';
+  document.getElementById('turnInfo').textContent = gameOver
+    ? 'Permainan selesai'
+    : 'Warna: ' + COLOR_NAMES[currentColor] + ' ' + arrow + ' Giliran: ' + players[turnIndex].name;
+  document.getElementById('colorModal').classList.toggle('show', pendingColorFor === 0);
+}
+function checkUnoPenaltyBeforeBotMove() {
+  if (!pendingUnoHuman) return;
+  pendingUnoHuman = false;
+  players[0].hand.push(...drawCards(2));
+  setNotice('⚠️ Kamu tidak teriak UNO! Ambil 2 kartu.');
+}
+function applyPlay(playerIdx, cardIdx) {
+  const player = players[playerIdx];
+  const card = player.hand[cardIdx];
+  const parsed = parseCard(card);
+  player.hand.splice(cardIdx, 1);
+  discard.push(card);
+  let note = '';
+  if (parsed.color === 'W') {
+    pendingColorFor = playerIdx;
+    if (parsed.value === 'W4') {
+      const nextIdx = ((playerIdx + direction) % players.length + players.length) % players.length;
+      const drawn = drawCards(4);
+      players[nextIdx].hand.push(...drawn);
+      skipAfterColor = true;
+      note = players[nextIdx].name + ' mengambil 4 kartu!';
+    }
+    if (player.hand.length === 0) {
+      render();
+      setNotice(player.name + ' memainkan Wild — pilih warna untuk menang…');
+      return note;
+    }
+    render();
+    setNotice(player.name + ' memainkan ' + cardLabel(card) + '. Pilih warna dulu…');
+    return note;
+  }
+  currentColor = parsed.color;
+  if (parsed.value === 'S') {
+    advance(2);
+  } else if (parsed.value === 'R') {
+    direction *= -1;
+    advance(players.length === 2 ? 2 : 1);
+  } else if (parsed.value === '+2') {
+    const nextIdx = ((playerIdx + direction) % players.length + players.length) % players.length;
+    players[nextIdx].hand.push(...drawCards(2));
+    note = players[nextIdx].name + ' mengambil 2 kartu!';
+    advance(2);
+  } else {
+    advance(1);
+  }
+  if (player.hand.length === 0) {
+    gameOver = true;
+    render();
+    document.getElementById('winText').textContent = player.name + ' Menang!';
+    document.getElementById('winOverlay').classList.add('show');
+    setNotice('🏆 ' + player.name + ' memenangkan permainan!');
+    return note;
+  }
+  if (player.hand.length === 1 && playerIdx === 0) {
+    pendingUnoHuman = true;
+  }
+  render();
+  setNotice(player.name + ' memainkan ' + cardLabel(card) + (note ? ' — ' + note : ''));
+  return note;
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+async function botLoop() {
+  while (!gameOver && turnIndex !== 0) {
+    await sleep(950);
+    if (gameOver) return;
+    if (pendingColorFor === turnIndex) {
+      const bp = players[turnIndex];
+      currentColor = mostFrequentColor(bp.hand);
+      pendingColorFor = -1;
+      if (bp.hand.length === 0) {
+        finishWin(turnIndex);
+        return;
+      }
+      if (bp.hand.length === 1) {
+        // bot selalu teriak UNO tepat waktu
+      }
+      if (skipAfterColor) { skipAfterColor = false; advance(2); } else { advance(1); }
+      render();
+      setNotice(bp.name + ' memilih warna ' + COLOR_NAMES[currentColor] + '.');
+      continue;
+    }
+    checkUnoPenaltyBeforeBotMove();
+    const bp = players[turnIndex];
+    const playableIdxs = bp.hand.map((c, i) => i).filter(i => isPlayable(bp.hand[i]));
+    if (playableIdxs.length) {
+      const nonWild = playableIdxs.filter(i => parseCard(bp.hand[i]).color !== 'W');
+      const pick = (nonWild.length ? nonWild : playableIdxs)[Math.floor(Math.random() * (nonWild.length ? nonWild.length : playableIdxs.length))];
+      applyPlay(turnIndex, pick);
+    } else {
+      bp.hand.push(...drawCards(1));
+      setNotice(bp.name + ' mengambil 1 kartu.');
+      advance(1);
+      render();
+    }
+  }
+}
+function maybeBotTurn() {
+  if (gameOver || turnIndex === 0) return;
+  clearTimeout(botTimer);
+  botTimer = setTimeout(botLoop, 350);
+}
+function finishWin(playerIdx) {
+  gameOver = true;
+  render();
+  document.getElementById('winText').textContent = players[playerIdx].name + ' Menang!';
+  document.getElementById('winOverlay').classList.add('show');
+}
+function commitHumanWild(idx, colorCode) {
+  const player = players[0];
+  const card = player.hand[idx];
+  if (!card) return;
+  const parsed = parseCard(card);
+  player.hand.splice(idx, 1);
+  discard.push(card);
+  let note = '';
+  if (parsed.value === 'W4') {
+    const nextIdx = ((turnIndex + direction) % players.length + players.length) % players.length;
+    players[nextIdx].hand.push(...drawCards(4));
+    note = players[nextIdx].name + ' mengambil 4 kartu!';
+  }
+  currentColor = colorCode;
+  if (player.hand.length === 0) { finishWin(0); return; }
+  if (player.hand.length === 1) pendingUnoHuman = true;
+  advance(parsed.value === 'W4' ? 2 : 1);
+  render();
+  setNotice(player.name + ' memainkan ' + cardLabel(card) + ' — warna ' + COLOR_NAMES[colorCode] + (note ? ' — ' + note : ''));
+  maybeBotTurn();
+}
+function playHumanCard(idx) {
+  if (gameOver || turnIndex !== 0) return;
+  if (pendingColorFor === 0) return;
+  if (pendingColorFor > 0) return;
+  if (pendingWildIndex >= 0) return;
+  const card = players[0].hand[idx];
+  if (!card || !isPlayable(card)) {
+    setNotice('Kartu itu tidak bisa dimainkan di atas ' + cardLabel(discard[discard.length - 1]) + '.');
+    return;
+  }
+  if (parseCard(card).color === 'W') {
+    pendingWildIndex = idx;
+    document.getElementById('colorModal').classList.add('show');
+    setNotice('Kamu memilih ' + cardLabel(card) + ' — pilih warnanya, atau tekan di luar kotak / tombol × untuk batal.');
+    return;
+  }
+  applyPlay(0, idx);
+  if (!gameOver && pendingColorFor < 0) maybeBotTurn();
+}
+function humanDraw() {
+  if (gameOver || turnIndex !== 0) return;
+  if (pendingColorFor === 0) { setNotice('Pilih warna dulu ya.'); return; }
+  if (pendingColorFor > 0) return;
+  players[0].hand.push(...drawCards(1));
+  setNotice('Kamu mengambil 1 kartu.');
+  advance(1);
+  render();
+  maybeBotTurn();
+}
+function initGame() {
+  clearTimeout(botTimer);
+  const names = [myName, ...BOT_NAMES];
+  players = names.map(n => ({ name: n, hand: [] }));
+  deck = shuffle(buildDeck());
+  for (const p of players) p.hand = drawCards(7);
+  const aside = [];
+  let top = deck.pop();
+  while (parseCard(top).color === 'W' || !/^\d$/.test(parseCard(top).value)) {
+    aside.push(top);
+    top = deck.pop();
+  }
+  deck.push(...aside);
+  shuffle(deck);
+  discard = [top];
+  currentColor = parseCard(top).color;
+  turnIndex = 0;
+  direction = 1;
+  pendingColorFor = -1;
+  pendingWildIndex = -1;
+  skipAfterColor = false;
+  pendingUnoHuman = false;
+  gameOver = false;
+  document.getElementById('homeScreen').classList.add('hidden');
+  document.getElementById('gameScreen').classList.remove('hidden');
+  document.getElementById('winOverlay').classList.remove('show');
+  render();
+  setNotice('🎴 Permainan dimulai! Giliran ' + myName + '. Klik kartu berwarna menyala untuk main, atau tumpukan kartu untuk ambil kartu.');
+}
+
+document.getElementById('createBtn').addEventListener('click', function () {
+  const phone = phonePlayerName();
+  if (!phone) return;
+  myName = phone;
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  roomCodeGlobal = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  const link = location.origin + location.pathname + '?room=' + roomCodeGlobal;
+  const box = document.getElementById('roomLinkBox');
+  box.style.display = 'block';
+  box.innerHTML = 'Kode room kamu: <span class="room-code-big">' + roomCodeGlobal + '</span><br>Link: <code>' + link + '</code><br>Bagikan link/kode ini ke temanmu, lalu mulai main di bawah ini (preview: teman disimulasikan).';
+  initGame();
+});
+document.getElementById('joinBtn').addEventListener('click', function () {
+  const code = document.getElementById('roomCode').value.trim().toUpperCase();
+  if (!code) {
+    alert('Isi kode room dulu ya.');
+    return;
+  }
+  const phone = phonePlayerName();
+  if (!phone) return;
+  roomCodeGlobal = code;
+  myName = phone;
+  initGame();
+  setNotice('Kamu gabung room ' + code + ' (preview lokal — teman disimulasikan). Giliranmu!');
+});
+document.getElementById('drawPile').addEventListener('click', humanDraw);
+document.getElementById('drawPile').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); humanDraw(); } });
+document.getElementById('unoBtn').addEventListener('click', function () {
+  if (!pendingUnoHuman) return;
+  pendingUnoHuman = false;
+  render();
+  setNotice('📢 UNO!! ' + myName + ' punya 1 kartu terakhir!');
+});
+document.querySelectorAll('.color-btn').forEach(btn => {
+  btn.addEventListener('click', function () {
+    const code = btn.getAttribute('data-color');
+    if (pendingWildIndex >= 0) {
+      const idx = pendingWildIndex;
+      pendingWildIndex = -1;
+      document.getElementById('colorModal').classList.remove('show');
+      commitHumanWild(idx, code);
+      return;
+    }
+    if (pendingColorFor !== 0) return;
+    currentColor = code;
+    pendingColorFor = -1;
+    if (players[0].hand.length === 0) { finishWin(0); return; }
+    if (players[0].hand.length === 1) pendingUnoHuman = true;
+    if (skipAfterColor) { skipAfterColor = false; advance(2); } else { advance(1); }
+    render();
+    setNotice('Kamu memilih warna ' + COLOR_NAMES[code] + '.');
+    maybeBotTurn();
+  });
+});
+function closeColorPicker() {
+  if (pendingWildIndex < 0) return;
+  pendingWildIndex = -1;
+  document.getElementById('colorModal').classList.remove('show');
+  setNotice('Pemilihan kartu wild dibatalkan.');
+}
+document.getElementById('colorClose').addEventListener('click', closeColorPicker);
+document.getElementById('colorModal').addEventListener('click', function (e) { if (e.target === this) closeColorPicker(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeColorPicker(); });
+document.getElementById('againBtn').addEventListener('click', function () {
+  document.getElementById('winOverlay').classList.remove('show');
+  initGame();
+});
+document.getElementById('leaveBtn').addEventListener('click', function () {
+  clearTimeout(botTimer);
+  document.getElementById('gameScreen').classList.add('hidden');
+  document.getElementById('homeScreen').classList.remove('hidden');
+});
+const params = new URLSearchParams(location.search);
+if (params.get('room')) {
+  document.getElementById('roomCode').value = params.get('room').toUpperCase();
+}
+</script>
+</body>
+</html>
