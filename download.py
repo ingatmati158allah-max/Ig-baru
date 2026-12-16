@@ -165,7 +165,8 @@ def tt_music_alternatives(resolved, music_id, music_title):
     clean = (resolved or "").split("?")[0]
     probes = [
         ("tikwm-source-music", "https://www.tikwm.com/api/?url=" + urllib.parse.quote(clean, safe="") + "&source=music"),
-        ("tikwm-search", "https://www.tikwm.com/api/search?keywords=" + urllib.parse.quote(music_title, safe="")),
+        ("tikwm-idonly", "https://www.tikwm.com/api/?url=" + urllib.parse.quote(f"https://www.tiktok.com/music/{music_id}", safe="")),
+        ("aweme-music-detail", f"https://api16-normal-c-useast1a.tiktokv.com/aweme/v1/music/detail/?music_id={music_id}&device_platform=android&os=android&app_name=musical_ly&version_code=300000"),
         ("tt-api-detail", "https://www.tiktok.com/api/music/detail/?musicId=" + urllib.parse.quote(str(music_id), safe="")),
     ]
     for label, api in probes:
@@ -467,7 +468,12 @@ def main():
                 if run_ytdlp(extra + audio_args + [url], "audio.mp3"):
                     return
         elif is_tt:
-            for extra in [[], ["--extractor-args", "tiktok:api_hostname=api16-normal-c-useast1a.tiktokv.com"]]:
+            for extra in [
+                [],
+                ["--extractor-args", "tiktok:api_hostname=api16-normal-no-global.tiktokv.com"],
+                ["--extractor-args", "tiktok:api_hostname=api22-normal-c-alisg.tiktokv.com"],
+                ["--extractor-args", "tiktok:api_hostname=api16-normal-c-useast1a.tiktokv.com"],
+            ]:
                 if run_ytdlp(extra + audio_args + [url], "audio.mp3"):
                     return
         elif run_ytdlp(audio_args + [url], "audio.mp3"):
