@@ -468,6 +468,12 @@ def main():
                 if run_ytdlp(extra + audio_args + [url], "audio.mp3"):
                     return
         elif is_tt:
+            try:
+                up = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--pre", "yt-dlp"], capture_output=True, text=True, timeout=300)
+                ver = subprocess.run(["yt-dlp", "--version"], capture_output=True, text=True, timeout=60)
+                print(f"yt-dlp nightly upgrade rc={up.returncode} version={(ver.stdout or '')[:80]} err_tail={(up.stderr or '')[-260:]}")
+            except Exception as e:
+                print("yt-dlp nightly upgrade error:", str(e)[:160])
             for extra in [
                 [],
                 ["--extractor-args", "tiktok:api_hostname=api16-normal-no-global.tiktokv.com"],
