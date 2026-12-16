@@ -451,6 +451,10 @@ def main():
                         return
                 except Exception as e:
                     print("cobalt audio error:", str(e)[:160])
+            if mm:
+                print(f"tt music fallback: ytsearch by sound title: {music_title[:80]}")
+                if run_ytdlp(["-x", "--audio-format", "mp3", "-o", "audio.mp3", f"ytsearch1:{music_title}"], "audio.mp3"):
+                    return
             if resolved:
                 url = resolved
         audio_args = ["-x", "--audio-format", "mp3", "-o", "audio.mp3"]
