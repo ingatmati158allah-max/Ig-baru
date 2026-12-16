@@ -100,22 +100,65 @@ def resolve_redirect(url):
         return url
 
 
+def tiktok_candidates(url, resolved):
+    out = []
+    for cand in (resolved, url):
+        if not cand:
+            continue
+        clean = cand.split("?")[0].rstrip("/")
+        for c in (clean, cand):
+            if c and c not in out:
+                out.append(c)
+    return out
+
+
+def find_play_urls(obj, out, depth=0):
+    if depth > 8 or len(out) >= 5:
+        return
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in ("playUrl", "play_url") and isinstance(v, str) and v.startswith("http"):
+                out.append(v)
+            find_play_urls(v, out, depth + 1)
+    elif isinstance(obj, list):
+        for v in obj[:60]:
+            find_play_urls(v, out, depth + 1)
+
+
 def tiktok_music_from_page(url):
     _, raw = fetch(url)
     html = raw.decode("utf-8", "ignore")
     text = html.replace("\\u002F", "/").replace("\\/", "/")
-    patterns = [
-        r'"music"\s*:\s*\{.{0,3000}?"playUrl"\s*:\s*"(https:[^"]+)"',
+    for kw in ("playUrl", "playAddr", "musicInfo", "__UNIVERSAL_DATA", "SIGI_STATE", "mp3", "downloadAddr"):
+        print(f"tt page kw {kw} count={text.count(kw)}")
+    mscript = re.search(r'<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', html, re.S)
+    if mscript:
+        try:
+            data = json.loads(mscript.group(1))
+            found = []
+            find_play_urls(data, found)
+            print(f"tt universal-data playUrls={len(found)} top_keys={sorted(data.keys())[:16] if isinstance(data, dict) else type(data).__name__}")
+            for u in found:
+                print("tt universal playUrl:", u[:140])
+            if found:
+                return found[0]
+        except Exception as e:
+            print("tt universal-data parse error:", str(e)[:160])
+    for pat in (
+        r'"music"\s*:\s*\{.{0,8000}?"playUrl"\s*:\s*"(https:[^"]+)"',
         r'property="(?:og:music[^"]*|og:audio[^"]*)"[^>]*content="([^"]+)"',
         r'"playUrl"\s*:\s*"(https:[^"]+)"',
         r'(https:[^"\'\s<>]+\.(?:mp3|m4a)[^"\'\s<>]*)',
-    ]
-    for pat in patterns:
+    ):
         m = re.search(pat, text, re.S)
         if m:
             u = m.group(1).replace("&amp;", "&")
             print("tt page scrape candidate:", u[:140])
             return u
+    for kw in ("playUrl", '"music"'):
+        idx = text.find(kw)
+        if idx >= 0:
+            print(f"tt page snippet around {kw}:", text[max(0, idx - 120):idx + 320].replace("\n", " ")[:440])
     print("tt page scrape: no music url found, html len", len(text))
     return None
 
@@ -279,10 +322,7 @@ def main():
         if is_tt:
             resolved = resolve_redirect(url)
             print("tt resolved url:", resolved[:220])
-            candidates = []
-            for cand in (resolved, url):
-                if cand and cand not in candidates:
-                    candidates.append(cand)
+            candidates = tiktok_candidates(url, resolved)
             for cand in candidates:
                 try:
                     _, music = tiktok_nowm(cand)
@@ -333,14 +373,17 @@ def main():
         sys.exit("media IG tidak ditemukan (privat?)")
 
     if is_tt and fmt == "nowm":
-        try:
-            play, _ = tiktok_nowm(url)
-            if play:
-                save(play, "video.mp4")
-                return
-        except Exception as e:
-            print("tikwm error:", str(e)[:160])
-        if run_ytdlp(["-o", "video.mp4", url], "video.mp4"):
+        resolved = resolve_redirect(url)
+        print("tt resolved url:", resolved[:220])
+        for cand in tiktok_candidates(url, resolved):
+            try:
+                play, _ = tiktok_nowm(cand)
+                if play:
+                    save(play, "video.mp4")
+                    return
+            except Exception as e:
+                print("tikwm error:", str(e)[:160])
+        if run_ytdlp(["-o", "video.mp4", resolved or url], "video.mp4"):
             return
         sys.exit("gagal mengambil video tiktok tanpa watermark")
 
