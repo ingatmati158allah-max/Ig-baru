@@ -52,6 +52,31 @@ def run_ytdlp(args, outfile=None):
     return True
 
 
+def yt_fallback_audio(title):
+    r = subprocess.run(["yt-dlp"] + yt_cookie_args() + ["--flat-playlist", "--no-warnings", "-J", f"ytsearch5:{title}"], capture_output=True, text=True, timeout=180)
+    if r.returncode != 0:
+        print("yt fallback search error tail:", (r.stderr or "")[-400:])
+        return False
+    try:
+        data = json.loads(r.stdout or "{}")
+    except Exception as e:
+        print("yt fallback search parse error:", str(e)[:160])
+        return False
+    entries = []
+    for e in data.get("entries") or []:
+        if not isinstance(e, dict):
+            continue
+        u = e.get("webpage_url") or e.get("url")
+        if u:
+            entries.append((str(e.get("id") or ""), str(e.get("title") or "")[:70], u))
+    print(f"yt fallback candidates={len(entries)}")
+    for vid, vtitle, u in entries[:3]:
+        print(f"yt fallback try id={vid} title={vtitle}")
+        if run_ytdlp(["-x", "--audio-format", "mp3", "-o", "audio.mp3", u], "audio.mp3"):
+            return True
+    return False
+
+
 def ig_video_url(url):
     m = re.search(r"instagram\.com/(p|reel)/([A-Za-z0-9_-]+)", url)
     if not m:
@@ -453,7 +478,7 @@ def main():
                     print("cobalt audio error:", str(e)[:160])
             if mm:
                 print(f"tt music fallback: ytsearch by sound title: {music_title[:80]}")
-                if run_ytdlp(["-x", "--audio-format", "mp3", "-o", "audio.mp3", f"ytsearch1:{music_title}"], "audio.mp3"):
+                if yt_fallback_audio(music_title):
                     return
             if resolved:
                 url = resolved
