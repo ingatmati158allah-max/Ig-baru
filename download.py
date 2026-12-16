@@ -161,6 +161,44 @@ def cobalt_audio(url):
     return None
 
 
+def tt_music_alternatives(resolved, music_id, music_title):
+    clean = (resolved or "").split("?")[0]
+    probes = [
+        ("tikwm-source-music", "https://www.tikwm.com/api/?url=" + urllib.parse.quote(clean, safe="") + "&source=music"),
+        ("tikwm-search", "https://www.tikwm.com/api/search?keywords=" + urllib.parse.quote(music_title, safe="")),
+        ("tt-api-detail", "https://www.tiktok.com/api/music/detail/?musicId=" + urllib.parse.quote(str(music_id), safe="")),
+    ]
+    for label, api in probes:
+        try:
+            _, raw = fetch(api)
+            text = raw.decode("utf-8", "ignore").replace("\\u002F", "/").replace("\\/", "/")
+            print(f"probe {label} HTTP ok len={len(text)}")
+            m = re.search(r'"(?:playUrl|play_url)"\s*:\s*"(https:[^"]+)"', text)
+            if m:
+                print(f"probe {label} playUrl:", m.group(1)[:140])
+                return m.group(1)
+            try:
+                data = json.loads(text)
+                d = data.get("data") if isinstance(data, dict) else None
+                if isinstance(d, dict):
+                    print(f"probe {label} code={data.get('code')} msg={str(data.get('msg'))[:80]} keys={sorted(d.keys())[:24]}")
+                    u = d.get("music") or d.get("play") or d.get("playUrl")
+                    if isinstance(u, str) and u.startswith("http"):
+                        return u
+                else:
+                    print(f"probe {label} code={data.get('code') if isinstance(data, dict) else '?'} snippet={text[:240]}")
+            except Exception:
+                print(f"probe {label} snippet={text[:240]}")
+        except Exception as e:
+            detail = ""
+            try:
+                detail = e.read()[:240].decode("utf-8", "ignore")
+            except Exception:
+                detail = str(e)[:160]
+            print(f"probe {label} error:", detail[:240])
+    return None
+
+
 def find_play_urls(obj, out, depth=0):
     if depth > 8 or len(out) >= 5:
         return
@@ -382,16 +420,16 @@ def main():
                     print("tikwm music error:", str(e)[:160])
             mm = re.search(r"/music/([A-Za-z0-9\-]+)-(\d+)", resolved or "")
             if mm:
-                music_title = mm.group(1).rsplit("-", 1)[0].replace("-", " ")
+                music_title = mm.group(1).replace("-", " ")
                 music_id = mm.group(2)
                 print(f"tt music page: title={music_title[:80]} id={music_id}")
                 try:
-                    found_music = tikwm_music_search(music_title, music_id)
+                    found_music = tt_music_alternatives(resolved, music_id, music_title)
                     if found_music:
                         save(found_music, "audio.mp3")
                         return
                 except Exception as e:
-                    print("tikwm music-search error:", str(e)[:160])
+                    print("tt music alternatives error:", str(e)[:160])
             scrape_targets = []
             for cand in (resolved, url):
                 if cand and cand not in scrape_targets:
@@ -426,6 +464,10 @@ def main():
                 ["--extractor-args", "youtube:player_client=tv"],
             ]
             for extra in variants:
+                if run_ytdlp(extra + audio_args + [url], "audio.mp3"):
+                    return
+        elif is_tt:
+            for extra in [[], ["--extractor-args", "tiktok:api_hostname=api16-normal-c-useast1a.tiktokv.com"]]:
                 if run_ytdlp(extra + audio_args + [url], "audio.mp3"):
                     return
         elif run_ytdlp(audio_args + [url], "audio.mp3"):
