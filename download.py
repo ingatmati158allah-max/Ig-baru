@@ -112,6 +112,55 @@ def tiktok_candidates(url, resolved):
     return out
 
 
+def tikwm_music_search(title, music_id):
+    api = "https://www.tikwm.com/api/?keywords=" + urllib.parse.quote(title, safe="") + "&source=music"
+    _, raw = fetch(api)
+    data = json.loads(raw.decode("utf-8", "ignore"))
+    d = data.get("data")
+    items = []
+    if isinstance(d, list):
+        items = d
+    elif isinstance(d, dict):
+        for key in ("musics", "music", "data", "videos", "result"):
+            if isinstance(d.get(key), list):
+                items = d[key]
+                break
+    print(f"tikwm music-search code={data.get('code')} msg={str(data.get('msg'))[:80]} items={len(items)}")
+    for it in items[:10]:
+        if not isinstance(it, dict):
+            continue
+        print(f"tikwm music item id={it.get('id')} title={str(it.get('title'))[:60]} keys={sorted(it.keys())[:20]}")
+        u = it.get("play") or it.get("music") or it.get("playUrl") or it.get("url")
+        if u and str(it.get("id")) == str(music_id):
+            return u
+    for it in items[:10]:
+        if isinstance(it, dict):
+            u = it.get("play") or it.get("music") or it.get("playUrl") or it.get("url")
+            if u and music_id and str(it.get("id")) == str(music_id):
+                return u
+    return None
+
+
+def cobalt_audio(url):
+    payload = json.dumps({"url": url, "downloadMode": "audio", "audioFormat": "mp3"}).encode()
+    req = urllib.request.Request("https://api.cobalt.tools/", data=payload, headers={"Accept": "application/json", "Content-Type": "application/json", "User-Agent": UA})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            body = json.loads(r.read().decode("utf-8", "ignore"))
+    except Exception as e:
+        detail = ""
+        try:
+            detail = e.read()[:300].decode("utf-8", "ignore")
+        except Exception:
+            detail = str(e)[:160]
+        print("cobalt error:", detail[:300])
+        return None
+    print(f"cobalt status={body.get('status')} error={str(body.get('error'))[:160]}")
+    if body.get("status") in ("redirect", "stream", "success"):
+        return body.get("url")
+    return None
+
+
 def find_play_urls(obj, out, depth=0):
     if depth > 8 or len(out) >= 5:
         return
@@ -331,7 +380,23 @@ def main():
                         return
                 except Exception as e:
                     print("tikwm music error:", str(e)[:160])
-            for cand in candidates:
+            mm = re.search(r"/music/([A-Za-z0-9\-]+)-(\d+)", resolved or "")
+            if mm:
+                music_title = mm.group(1).rsplit("-", 1)[0].replace("-", " ")
+                music_id = mm.group(2)
+                print(f"tt music page: title={music_title[:80]} id={music_id}")
+                try:
+                    found_music = tikwm_music_search(music_title, music_id)
+                    if found_music:
+                        save(found_music, "audio.mp3")
+                        return
+                except Exception as e:
+                    print("tikwm music-search error:", str(e)[:160])
+            scrape_targets = []
+            for cand in (resolved, url):
+                if cand and cand not in scrape_targets:
+                    scrape_targets.append(cand)
+            for cand in scrape_targets:
                 try:
                     scraped = tiktok_music_from_page(cand)
                     if scraped:
@@ -339,6 +404,14 @@ def main():
                         return
                 except Exception as e:
                     print("tt page music error:", str(e)[:160])
+            for cand in candidates:
+                try:
+                    cob = cobalt_audio(cand)
+                    if cob:
+                        save(cob, "audio.mp3")
+                        return
+                except Exception as e:
+                    print("cobalt audio error:", str(e)[:160])
             if resolved:
                 url = resolved
         audio_args = ["-x", "--audio-format", "mp3", "-o", "audio.mp3"]
