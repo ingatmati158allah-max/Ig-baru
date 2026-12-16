@@ -82,7 +82,42 @@ def tiktok_nowm(url):
     _, raw = fetch(api)
     data = json.loads(raw.decode("utf-8", "ignore"))
     d = data.get("data") or {}
+    if isinstance(d, dict):
+        print(f"tikwm code={data.get('code')} msg={str(data.get('msg'))[:80]} keys={sorted(d.keys())[:24]} music={'yes' if d.get('music') else 'no'} play={'yes' if (d.get('hdplay') or d.get('play')) else 'no'}")
+    else:
+        print(f"tikwm code={data.get('code')} msg={str(data.get('msg'))[:80]} data_type={type(d).__name__}")
+        d = {}
     return d.get("hdplay") or d.get("play"), d.get("music")
+
+
+def resolve_redirect(url):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.geturl() or url
+    except Exception as e:
+        print("resolve redirect error:", str(e)[:160])
+        return url
+
+
+def tiktok_music_from_page(url):
+    _, raw = fetch(url)
+    html = raw.decode("utf-8", "ignore")
+    text = html.replace("\\u002F", "/").replace("\\/", "/")
+    patterns = [
+        r'"music"\s*:\s*\{.{0,3000}?"playUrl"\s*:\s*"(https:[^"]+)"',
+        r'property="(?:og:music[^"]*|og:audio[^"]*)"[^>]*content="([^"]+)"',
+        r'"playUrl"\s*:\s*"(https:[^"]+)"',
+        r'(https:[^"\'\s<>]+\.(?:mp3|m4a)[^"\'\s<>]*)',
+    ]
+    for pat in patterns:
+        m = re.search(pat, text, re.S)
+        if m:
+            u = m.group(1).replace("&amp;", "&")
+            print("tt page scrape candidate:", u[:140])
+            return u
+    print("tt page scrape: no music url found, html len", len(text))
+    return None
 
 
 
@@ -242,13 +277,30 @@ def main():
 
     if fmt == "audio" and (is_tt or is_yt):
         if is_tt:
-            try:
-                _, music = tiktok_nowm(url)
-                if music:
-                    save(music, "audio.mp3")
-                    return
-            except Exception as e:
-                print("tikwm music error:", str(e)[:160])
+            resolved = resolve_redirect(url)
+            print("tt resolved url:", resolved[:220])
+            candidates = []
+            for cand in (resolved, url):
+                if cand and cand not in candidates:
+                    candidates.append(cand)
+            for cand in candidates:
+                try:
+                    _, music = tiktok_nowm(cand)
+                    if music:
+                        save(music, "audio.mp3")
+                        return
+                except Exception as e:
+                    print("tikwm music error:", str(e)[:160])
+            for cand in candidates:
+                try:
+                    scraped = tiktok_music_from_page(cand)
+                    if scraped:
+                        save(scraped, "audio.mp3")
+                        return
+                except Exception as e:
+                    print("tt page music error:", str(e)[:160])
+            if resolved:
+                url = resolved
         audio_args = ["-x", "--audio-format", "mp3", "-o", "audio.mp3"]
         if is_yt:
             # Runner datacenter sering kena bot-check YouTube tanpa cookie.
