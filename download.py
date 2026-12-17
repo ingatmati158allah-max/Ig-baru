@@ -416,6 +416,16 @@ def main():
     is_cc = "capcut" in host
     is_ig = "instagram" in host
 
+    if fmt == "audiofast" and is_tt:
+        try:
+            _, music = tiktok_nowm(url)
+            if music:
+                save(music, "audio.mp3")
+                return
+        except Exception as e:
+            print("tikwm music error:", str(e)[:160])
+        sys.exit("gagal mengambil audiofast tiktok")
+
     if fmt == "audiofast" and is_yt:
         # .play: ambil stream audio asli (utamakan m4a) TANPA konversi MP3,
         # supaya workflow tidak perlu install ffmpeg (hemat ~40 dtk apt).
