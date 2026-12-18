@@ -14,10 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install yt-dlp
+      - name: Install yt-dlp (skip untuk nowm: jalur TikWM API tidak membutuhkannya, hemat detik; fallback tetap gagal bersih bila TikWM mati)
+        if: ${{ inputs.format != 'nowm' }}
         run: pip install -q yt-dlp yt-dlp-ejs
-      - name: Install ffmpeg bila belum ada (runner GitHub sudah punya ffmpeg; skip untuk search, audiofast & cookietest agar cepat)
-        if: ${{ inputs.format != 'search' && inputs.format != 'audiofast' && inputs.format != 'cookietest' }}
+      - name: Install ffmpeg bila belum ada (hanya YouTube merge & audio mp3 yang butuh ffmpeg; TikTok/IG/FB ambil file jadi, skip agar cepat)
+        if: ${{ (contains(inputs.url, 'youtube.com') || contains(inputs.url, 'youtu.be') || inputs.format == 'audio') && inputs.format != 'search' && inputs.format != 'audiofast' && inputs.format != 'cookietest' }}
         run: |
           if command -v ffmpeg >/dev/null 2>&1; then ffmpeg -version | head -1; else sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
       - name: Install Deno (JS challenge solver yt-dlp, hanya YouTube; TikTok/IG/FB tidak perlu agar cepat)
