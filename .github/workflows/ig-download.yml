@@ -16,11 +16,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install yt-dlp
         run: pip install -q yt-dlp yt-dlp-ejs
-      - name: Install ffmpeg (skip untuk search, audiofast & cookietest agar cepat)
+      - name: Install ffmpeg bila belum ada (runner GitHub sudah punya ffmpeg; skip untuk search, audiofast & cookietest agar cepat)
         if: ${{ inputs.format != 'search' && inputs.format != 'audiofast' && inputs.format != 'cookietest' }}
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-      - name: Install Deno (JS challenge solver untuk yt-dlp, skip untuk search)
-        if: ${{ inputs.format != 'search' }}
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then ffmpeg -version | head -1; else sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; fi
+      - name: Install Deno (JS challenge solver yt-dlp, hanya YouTube; TikTok/IG/FB tidak perlu agar cepat)
+        if: ${{ inputs.format != 'search' && (contains(inputs.url, 'youtube.com') || contains(inputs.url, 'youtu.be')) }}
         run: |
           if ! command -v deno >/dev/null 2>&1; then curl -fsSL https://deno.land/install.sh | sh; fi
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"

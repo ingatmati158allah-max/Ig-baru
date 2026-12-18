@@ -429,17 +429,30 @@ def main():
     if fmt == "audiofast" and is_yt:
         # .play: ambil stream audio asli (utamakan m4a) TANPA konversi MP3,
         # supaya workflow tidak perlu install ffmpeg (hemat ~40 dtk apt).
-        # Cookie tetap dipakai bila tersedia (percobaan pertama default+cookie).
+        # Anti-bot: banyak varian extractor + PO token fallback + Cobalt relay.
         variants = [
-            [],
+            [],  # default (+ cookie bila ada)
             ["--extractor-args", "youtube:player_client=ios"],
             ["--extractor-args", "youtube:player_client=android"],
             ["--extractor-args", "youtube:player_client=tv"],
+            ["--extractor-args", "youtube:player_client=web"],
+            ["--extractor-args", "youtube:player_client=web_embedded"],
+            ["--extractor-args", "youtube:player_client=web_music"],
+            ["--extractor-args", "youtube:player_client=tv_embedded"],
+            ["--extractor-args", "youtube:po_token=auto"],
+            ["--extractor-args", "youtube:visitor_data=auto"],
+            ["--extractor-args", "youtube:po_token=auto", "--extractor-args", "youtube:visitor_data=auto"],
         ]
         for extra in variants:
             if run_ytdlp(extra + ["-f", "ba[ext=m4a]/ba", "-o", "audio.m4a", url], "audio.m4a"):
                 return
-        sys.exit("gagal mengambil audiofast")
+        # Fallback Cobalt untuk YouTube (bypass yt-dlp bot check)
+        cob = cobalt_audio(url)
+        if cob:
+            print("cobalt fallback success, downloading audio...")
+            save(cob, "audio.mp3")
+            return
+        sys.exit("gagal mengambil audiofast (semua varian + Cobalt gagal)")
 
     if fmt == "audio" and (is_tt or is_yt):
         if is_tt:
