@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install yt-dlp (skip untuk nowm: jalur TikWM API tidak membutuhkannya, hemat detik; fallback tetap gagal bersih bila TikWM mati)
+      - name: Install yt-dlp (skip untuk nowm karena jalur TikWM API tidak membutuhkannya)
         if: ${{ inputs.format != 'nowm' }}
         run: pip install -q yt-dlp yt-dlp-ejs
       - name: Install ffmpeg bila belum ada (hanya YouTube merge & audio mp3 yang butuh ffmpeg; TikTok/IG/FB ambil file jadi, skip agar cepat)
